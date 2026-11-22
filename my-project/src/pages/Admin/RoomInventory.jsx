@@ -2,11 +2,13 @@
 import { useState, useEffect, useMemo } from 'react';
 import AdminSidebar from '../../components/AdminSidebar.jsx';
 
+import API_BASE_URL from '../../api.js';
 // API URLS
-const ROOM_API_URL = 'http://localhost:3001/api/rooms';
-const DEPARTMENT_API_URL = 'http://localhost:3001/api/departments';
-const ROOM_INVENTORY_API_URL = 'http://localhost:3001/api/assignments/room';
-const ASSIGNMENT_API_URL = 'http://localhost:3001/api/assignments';
+// API URLS
+const ROOM_API_URL = `${API_BASE_URL}/rooms`;
+const DEPARTMENT_API_URL = `${API_BASE_URL}/departments`;
+const ROOM_INVENTORY_API_URL = `${API_BASE_URL}/assignments/room`;
+const ASSIGNMENT_API_URL = `${API_BASE_URL}/assignments`;
 
 // ROOM & DEPARTMENT INVENTORY PAGE
 const RoomInventory = () => {

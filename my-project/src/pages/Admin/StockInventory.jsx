@@ -5,7 +5,8 @@ import { useNavigate } from 'react-router';
 import { Html5Qrcode, Html5QrcodeSupportedFormats } from 'html5-qrcode';
 import AdminSidebar from '../../components/AdminSidebar.jsx';
 
-const API_URL = 'http://localhost:3001/api/stock';
+import API_BASE_URL from '../../api.js';
+const API_URL = `${API_BASE_URL}/stock`;
 
 const StockInventory = () => {
     const navigate = useNavigate();

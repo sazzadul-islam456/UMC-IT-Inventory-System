@@ -1,11 +1,11 @@
 import { useState, useEffect, useMemo } from 'react';
 import AdminSidebar from '../../components/AdminSidebar.jsx';
 
+import API_BASE_URL from '../../api.js';
 // SUPPLIER RETURN MANAGEMENT - Search: SUPPLIER RETURN MANAGEMENT
 
-const API_URL = 'http://localhost:3001/api/supplier-returns';
-const SUPPLIER_API_URL = 'http://localhost:3001/api/suppliers';
-
+const API_URL = `${API_BASE_URL}/supplier-returns`;
+const SUPPLIER_API_URL = `${API_BASE_URL}/suppliers`;
 const getHeaders = () => ({
     'Content-Type': 'application/json',
     Authorization: `Bearer ${localStorage.getItem('pos-token')}`

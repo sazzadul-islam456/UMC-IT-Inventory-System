@@ -3,9 +3,10 @@ import { useState, useEffect } from 'react';
 import { useAuth } from '../../context/AuthContext.jsx';
 import { useNavigate, useLocation } from 'react-router';
 import AdminSidebar from '../../components/AdminSidebar.jsx';
+import API_BASE_URL from '../../api.js';
 
-const API_URL = 'http://localhost:3001/api/dashboard-audit';
-const USERS_API_URL = 'http://localhost:3001/api/users';
+const API_URL = `${API_BASE_URL}/dashboard-audit`;
+const USERS_API_URL = `${API_BASE_URL}/users`;
 
 // REUSABLE DONUT CHART
 const DonutChart = ({ segments, total, centerLabel }) => {

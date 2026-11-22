@@ -1,12 +1,12 @@
 
 import { useState, useEffect, useMemo } from 'react';
 import AdminSidebar from '../../components/AdminSidebar.jsx';
-
+import API_BASE_URL from '../../api.js';
 // ASSET MANAGEMENT PAGE - Search: ASSET MANAGEMENT PAGE
 
-const API_URL = 'http://localhost:3001/api/assets';
-const DEPARTMENT_API_URL = 'http://localhost:3001/api/departments';
-const ROOM_API_URL = 'http://localhost:3001/api/rooms';
+const API_URL = `${API_BASE_URL}/assets`;
+const DEPARTMENT_API_URL = `${API_BASE_URL}/departments`;
+const ROOM_API_URL = `${API_BASE_URL}/rooms`;
 
 const STATUSES = ['Assigned', 'Damaged', 'Under Repair', 'Returned'];
 

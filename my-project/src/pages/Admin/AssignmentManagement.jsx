@@ -2,11 +2,13 @@
 import { useState, useEffect, useMemo, useRef } from 'react';
 import { useAuth } from '../../context/AuthContext.jsx';
 import AdminSidebar from '../../components/AdminSidebar.jsx';
+import API_BASE_URL from '../../api.js';
 
-const ASSIGNMENT_API_URL = 'http://localhost:3001/api/assignments';
-const STOCK_API_URL = 'http://localhost:3001/api/stock';
-const DEPARTMENT_API_URL = 'http://localhost:3001/api/departments';
-const ROOM_API_URL = 'http://localhost:3001/api/rooms';
+
+const ASSIGNMENT_API_URL = `${API_BASE_URL}/assignments`;
+const STOCK_API_URL = `${API_BASE_URL}/stock`;
+const DEPARTMENT_API_URL = `${API_BASE_URL}/departments`;
+const ROOM_API_URL = `${API_BASE_URL}/rooms`;
 
 const MAX_ASSIGNMENT_PRODUCTS = 20;
 const LOW_STOCK_THRESHOLD = 5;

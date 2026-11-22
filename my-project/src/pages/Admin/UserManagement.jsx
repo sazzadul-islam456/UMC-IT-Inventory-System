@@ -3,7 +3,9 @@ import { useState, useEffect, useMemo } from 'react';
 import { useAuth } from '../../context/AuthContext.jsx';
 import AdminSidebar from '../../components/AdminSidebar.jsx';
 
-const USERS_API_URL = 'http://localhost:3001/api/users';
+import API_BASE_URL from '../../api.js';
+
+const USERS_API_URL = `${API_BASE_URL}/users`;
 
 const UserManagement = () => {
     const { user } = useAuth();

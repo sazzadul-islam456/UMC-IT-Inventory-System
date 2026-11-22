@@ -1,8 +1,11 @@
 
 import { useState, useEffect, useMemo } from 'react';
 import AdminSidebar from '../../components/AdminSidebar.jsx';
+import API_BASE_URL from '../../api.js';
 
-const API_URL = 'http://localhost:3001/api/assets';
+
+
+const API_URL = `${API_BASE_URL}/assets`;
 
 // DAMAGE & REPAIR MANAGEMENT - Search: DAMAGE REPAIR MANAGEMENT
 

@@ -4,9 +4,11 @@ import { useNavigate } from 'react-router';
 
 import AdminSidebar from '../../components/AdminSidebar.jsx';
 
+import API_BASE_URL from '../../api.js';
+
 // DEPARTMENT MANAGEMENT PAGE - Search: DEPARTMENT MANAGEMENT PAGE
 
-const API_URL = 'http://localhost:3001/api/departments';
+const API_URL = `${API_BASE_URL}/departments`;
 
 const DepartmentManagement = () => {
     const navigate = useNavigate();
