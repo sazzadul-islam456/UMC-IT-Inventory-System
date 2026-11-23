@@ -1,3 +1,4 @@
+
 import mongoose from 'mongoose';
 
 const userSchema = new mongoose.Schema(
@@ -28,8 +29,18 @@ const userSchema = new mongoose.Schema(
 
         role: {
             type: String,
-            enum: ['admin', 'user', 'employee', 'customer'],
+            enum: ['admin', 'user', 'employee', 'customer', 'department_head'],
             default: 'customer'
+        },
+
+        // Department Head Department Reference
+        department: {
+            type: mongoose.Schema.Types.ObjectId,
+            ref: 'Department',
+            required: function () {
+                return this.role === 'department_head';
+            },
+            default: null
         },
 
         isActive: {

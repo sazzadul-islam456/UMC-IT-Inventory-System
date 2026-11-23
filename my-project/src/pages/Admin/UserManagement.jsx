@@ -22,6 +22,9 @@ const UserManagement = () => {
     const [password, setPassword] = useState('');
     const [whatsappNumber, setWhatsappNumber] = useState('');
     const [role, setRole] = useState('user');
+    const [departmentId, setDepartmentId] = useState('');
+    const [departments, setDepartments] = useState([]);
+    const [departmentsLoading, setDepartmentsLoading] = useState(false);
     const [loading, setLoading] = useState(false);
     const [message, setMessage] = useState('');
     const [error, setError] = useState('');
@@ -35,7 +38,8 @@ const UserManagement = () => {
         name: '',
         email: '',
         whatsappNumber: '',
-        role: 'user'
+        role: 'user',
+        departmentId: ''
     });
     const [editLoading, setEditLoading] = useState(false);
     const [editError, setEditError] = useState('');
@@ -98,6 +102,41 @@ const UserManagement = () => {
         }
     };
 
+    // Load Departments for Department Head
+    const fetchDepartments = async () => {
+        setDepartmentsLoading(true);
+
+        try {
+            const token = getToken();
+
+            const response = await fetch(`${API_BASE_URL}/departments`, {
+                headers: {
+                    Authorization: `Bearer ${token}`
+                }
+            });
+
+            const data = await response.json();
+
+            if (!response.ok) {
+                throw new Error(data.message || 'Failed to load departments');
+            }
+
+            const departmentList = Array.isArray(data)
+                ? data
+                : Array.isArray(data.departments)
+                    ? data.departments
+                    : Array.isArray(data.data)
+                        ? data.data
+                        : [];
+
+            setDepartments(departmentList);
+        } catch (err) {
+            console.error('Department loading error:', err.message);
+        } finally {
+            setDepartmentsLoading(false);
+        }
+    };
+
     // Load All Users
     const fetchAllUsers = async () => {
         setUsersLoading(true);
@@ -130,6 +169,7 @@ const UserManagement = () => {
     useEffect(() => {
         fetchUserStats();
         fetchAllUsers();
+        fetchDepartments();
     }, []);
 
     // Create New User
@@ -154,7 +194,8 @@ const UserManagement = () => {
                     email,
                     password,
                     whatsappNumber,
-                    role
+                    role,
+                    department: role === 'department_head' ? departmentId : ''
                 })
             });
 
@@ -171,6 +212,7 @@ const UserManagement = () => {
             setPassword('');
             setWhatsappNumber('');
             setRole('user');
+            setDepartmentId('');
 
             await fetchUserStats();
             await fetchAllUsers();
@@ -195,7 +237,11 @@ const UserManagement = () => {
             name: selectedUser.name || '',
             email: selectedUser.email || '',
             whatsappNumber: selectedUser.whatsappNumber || '',
-            role: selectedUser.role || 'user'
+            role: selectedUser.role || 'user',
+            departmentId:
+                selectedUser.department?._id ||
+                selectedUser.department ||
+                ''
         });
 
         setEditError('');
@@ -229,7 +275,12 @@ const UserManagement = () => {
                     'Content-Type': 'application/json',
                     Authorization: `Bearer ${token}`
                 },
-                body: JSON.stringify(editForm)
+                body: JSON.stringify({
+                    ...editForm,
+                    department: editForm.role === 'department_head'
+                        ? editForm.departmentId
+                        : ''
+                })
             });
 
             const data = await response.json();
@@ -570,10 +621,36 @@ const UserManagement = () => {
                                     <select value={role} onChange={(e) => setRole(e.target.value)} className={selectClass}>
                                         <option value="user">Normal User</option>
                                         <option value="admin">Administrator</option>
+                                        <option value="department_head">Department Head</option>
                                         <option value="employee">Employee</option>
                                         <option value="customer">Customer</option>
                                     </select>
                                 </div>
+
+                                {role === 'department_head' && (
+                                    <div>
+                                        <label className="block text-sm font-semibold text-slate-700 mb-2">Select Department</label>
+                                        <select
+                                            value={departmentId}
+                                            onChange={(e) => setDepartmentId(e.target.value)}
+                                            required
+                                            className={selectClass}
+                                        >
+                                            <option value="">Select Department</option>
+                                            {departments.map((department) => (
+                                                <option key={department._id} value={department._id}>
+                                                    {department.name}
+                                                </option>
+                                            ))}
+                                        </select>
+                                        {departmentsLoading && (
+                                            <p className="text-xs text-slate-400 mt-2">Loading departments...</p>
+                                        )}
+                                        {!departmentsLoading && departments.length === 0 && (
+                                            <p className="text-xs text-red-500 mt-2">No departments found. Please add a department first.</p>
+                                        )}
+                                    </div>
+                                )}
                             </div>
 
                             {message && (
@@ -631,6 +708,7 @@ const UserManagement = () => {
                                     <select value={roleFilter} onChange={(e) => setRoleFilter(e.target.value)} className={selectClass}>
                                         <option value="all">All Roles</option>
                                         <option value="admin">Administrator</option>
+                                        <option value="department_head">Department Head</option>
                                         <option value="user">Normal User</option>
                                         <option value="employee">Employee</option>
                                         <option value="customer">Customer</option>
@@ -754,15 +832,19 @@ const UserManagement = () => {
                                                             <span className={`px-3 py-1.5 rounded-full text-xs font-bold ${
                                                                 rowUser.role === 'admin'
                                                                     ? 'bg-[#101d36] text-white'
-                                                                    : rowUser.role === 'employee'
-                                                                        ? 'bg-violet-50 text-violet-700'
-                                                                        : rowUser.role === 'customer'
-                                                                            ? 'bg-orange-50 text-orange-700'
-                                                                            : 'bg-slate-100 text-slate-600'
+                                                                    : rowUser.role === 'department_head'
+                                                                        ? 'bg-blue-50 text-blue-700'
+                                                                        : rowUser.role === 'employee'
+                                                                            ? 'bg-violet-50 text-violet-700'
+                                                                            : rowUser.role === 'customer'
+                                                                                ? 'bg-orange-50 text-orange-700'
+                                                                                : 'bg-slate-100 text-slate-600'
                                                             }`}>
                                                                 {rowUser.role === 'admin'
                                                                     ? 'Administrator'
-                                                                    : rowUser.role?.charAt(0).toUpperCase() + rowUser.role?.slice(1)}
+                                                                    : rowUser.role === 'department_head'
+                                                                        ? 'Department Head'
+                                                                        : rowUser.role?.charAt(0).toUpperCase() + rowUser.role?.slice(1)}
                                                             </span>
                                                         </td>
 
@@ -867,9 +949,33 @@ const UserManagement = () => {
                                     <select name="role" value={editForm.role} onChange={handleEditChange} disabled={String(editingUser._id) === String(loggedInUserId)} className={selectClass + " disabled:opacity-60"}>
                                         <option value="user">Normal User</option>
                                         <option value="admin">Administrator</option>
+                                        <option value="department_head">Department Head</option>
                                         <option value="employee">Employee</option>
                                         <option value="customer">Customer</option>
                                     </select>
+
+                                    {editForm.role === 'department_head' && (
+                                        <div className="mt-4">
+                                            <label className="block text-sm font-semibold text-slate-700 mb-2">Select Department</label>
+                                            <select
+                                                name="departmentId"
+                                                value={editForm.departmentId}
+                                                onChange={handleEditChange}
+                                                required
+                                                className={selectClass}
+                                            >
+                                                <option value="">Select Department</option>
+                                                {departments.map((department) => (
+                                                    <option key={department._id} value={department._id}>
+                                                        {department.name}
+                                                    </option>
+                                                ))}
+                                            </select>
+                                            {departmentsLoading && (
+                                                <p className="text-xs text-slate-400 mt-2">Loading departments...</p>
+                                            )}
+                                        </div>
+                                    )}
 
                                     {String(editingUser._id) === String(loggedInUserId) && (
                                         <p className="text-xs text-orange-600 mt-2">

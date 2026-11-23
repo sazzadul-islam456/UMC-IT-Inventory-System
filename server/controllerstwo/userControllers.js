@@ -2,13 +2,27 @@
 import bcrypt from 'bcryptjs';
 import mongoose from 'mongoose';
 import User from '../models/User.js';
+import Department from '../models/Department.js';
 
-const allowedRoles = ['admin', 'user', 'employee', 'customer'];
+const allowedRoles = [
+    'admin',
+    'user',
+    'employee',
+    'customer',
+    'department_head'
+];
 
 // Create User
 const createUser = async (req, res) => {
     try {
-        const { name, email, password, whatsappNumber, role } = req.body;
+        const {
+            name,
+            email,
+            password,
+            whatsappNumber,
+            role,
+            department
+        } = req.body;
 
         if (!name || !email || !password) {
             return res.status(400).json({
@@ -20,6 +34,38 @@ const createUser = async (req, res) => {
             return res.status(400).json({
                 message: 'Invalid user role'
             });
+        }
+
+        const selectedRole = role || 'user';
+
+        // Department Head must have a department
+        let departmentId = null;
+
+        if (selectedRole === 'department_head') {
+            if (!department) {
+                return res.status(400).json({
+                    message: 'Department is required for Department Head'
+                });
+            }
+
+            if (!mongoose.Types.ObjectId.isValid(department)) {
+                return res.status(400).json({
+                    message: 'Invalid department ID'
+                });
+            }
+
+            const departmentExists = await Department.findOne({
+                _id: department,
+                isActive: true
+            });
+
+            if (!departmentExists) {
+                return res.status(404).json({
+                    message: 'Selected active department not found'
+                });
+            }
+
+            departmentId = departmentExists._id;
         }
 
         const normalizedEmail = email.trim().toLowerCase();
@@ -41,7 +87,8 @@ const createUser = async (req, res) => {
             email: normalizedEmail,
             password: hashedPassword,
             whatsappNumber: whatsappNumber || '',
-            role: role || 'user',
+            role: selectedRole,
+            department: departmentId,
             isActive: true
         });
 
@@ -53,6 +100,7 @@ const createUser = async (req, res) => {
                 email: user.email,
                 whatsappNumber: user.whatsappNumber,
                 role: user.role,
+                department: departmentId,
                 isActive: user.isActive
             }
         });
@@ -72,7 +120,14 @@ const getUserStats = async (req, res) => {
             User.countDocuments(),
             User.countDocuments({ role: 'admin' }),
             User.countDocuments({
-                role: { $in: ['user', 'employee', 'customer'] }
+                role: {
+                    $in: [
+                        'user',
+                        'employee',
+                        'customer',
+                        'department_head'
+                    ]
+                }
             })
         ]);
 
@@ -95,6 +150,7 @@ const getAllUsers = async (req, res) => {
     try {
         const users = await User.find()
             .select('-password')
+            .populate('department', 'name')
             .sort({ _id: -1 });
 
         return res.status(200).json({ users });
@@ -111,7 +167,14 @@ const getAllUsers = async (req, res) => {
 const updateUser = async (req, res) => {
     try {
         const { id } = req.params;
-        const { name, email, whatsappNumber, role } = req.body;
+
+        const {
+            name,
+            email,
+            whatsappNumber,
+            role,
+            department
+        } = req.body;
 
         if (!mongoose.Types.ObjectId.isValid(id)) {
             return res.status(400).json({
@@ -152,12 +215,45 @@ const updateUser = async (req, res) => {
             });
         }
 
+        // Department Head must have a department
+        let departmentId = null;
+
+        if (role === 'department_head') {
+            if (!department) {
+                return res.status(400).json({
+                    message: 'Department is required for Department Head'
+                });
+            }
+
+            if (!mongoose.Types.ObjectId.isValid(department)) {
+                return res.status(400).json({
+                    message: 'Invalid department ID'
+                });
+            }
+
+            const departmentExists = await Department.findOne({
+                _id: department,
+                isActive: true
+            });
+
+            if (!departmentExists) {
+                return res.status(404).json({
+                    message: 'Selected active department not found'
+                });
+            }
+
+            departmentId = departmentExists._id;
+        }
+
         user.name = name.trim();
         user.email = normalizedEmail;
         user.whatsappNumber = whatsappNumber || '';
         user.role = role;
+        user.department = departmentId;
 
         await user.save();
+
+        await user.populate('department', 'name');
 
         return res.status(200).json({
             message: 'User updated successfully',
@@ -167,6 +263,7 @@ const updateUser = async (req, res) => {
                 email: user.email,
                 whatsappNumber: user.whatsappNumber,
                 role: user.role,
+                department: user.department,
                 isActive: user.isActive
             }
         });

@@ -27,6 +27,11 @@ import supplierReturnRoutes from './routestow/supplierReturnRoutes.js';
 // DASHBOARD AUDIT ROUTES IMPORT
 import dashboardAuditRoutes from './routestow/dashboardAuditRoutes.js';
 
+
+ // REQUISITION ROUTES IMPORT
+import requisitionRoutes from './routestow/requisitionRoutes.js';
+
+
 const app = express();
 
 // MIDDLEWARE
@@ -87,6 +92,11 @@ app.use('/api/assignments', assignmentRoutes);
 // DASHBOARD AUDIT ROUTES MOUNT
 app.use('/api/dashboard-audit', dashboardAuditRoutes);
 
+
+// REQUISITION ROUTES MOUNT
+app.use('/api/requisitions', requisitionRoutes);
+
+
 // REGISTERED ROUTES
 console.log(
     'REGISTERED ROUTES:',
@@ -116,6 +126,7 @@ const startServer = async () => {
         console.log('SUPPLIER RETURN ROUTE REGISTERED');
         console.log('ASSIGNMENT ROUTE REGISTERED');
         console.log('DASHBOARD AUDIT ROUTE REGISTERED');
+        console.log('REQUISITION ROUTE REGISTERED');
 
         app.listen(PORT, () => {
             console.log(`Server is running on port ${PORT}`);
