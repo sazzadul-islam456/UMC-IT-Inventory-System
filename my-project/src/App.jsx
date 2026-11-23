@@ -1,4 +1,6 @@
 
+
+
 import {
     BrowserRouter as Router,
     Routes,
@@ -35,6 +37,9 @@ import SupplierReturnManagement from './pages/Admin/SupplierReturnManagement.jsx
 
 // DAMAGE & REPAIR MANAGEMENT IMPORT
 import DamageRepairManagement from './pages/Admin/DamageRepairManagement.jsx';
+
+// PRODUCT REQUISITION MANAGEMENT IMPORT
+import RequisitionManagement from './pages/Admin/RequisitionManagement.jsx';
 
 const App = () => {
     return (
@@ -138,6 +143,16 @@ const App = () => {
                     element={
                         <ProtectedRoutes requireRole={['admin']}>
                             <DamageRepairManagement />
+                        </ProtectedRoutes>
+                    }
+                />
+
+                {/* PRODUCT REQUISITION MANAGEMENT ROUTE */}
+                <Route
+                    path="/admin/requisitions"
+                    element={
+                        <ProtectedRoutes requireRole={['admin', 'user', 'department_head']}>
+                            <RequisitionManagement />
                         </ProtectedRoutes>
                     }
                 />

@@ -21,6 +21,7 @@ const AdminSidebar = () => {
         { name: 'Departments', icon: '▤' },
         { name: 'Room Management', icon: '🚪' },
         { name: 'Room Inventory', icon: '📊' },
+        { name: 'Product Requisition', icon: '📄' },
         { name: 'Reports', icon: '▥' },
         { name: 'Settings', icon: '⚙' }
     ];
@@ -44,11 +45,13 @@ const AdminSidebar = () => {
                                 ? 'Room Management'
                                 : location.pathname === '/admin/room-inventory'
                                     ? 'Room Inventory'
-                                    : location.pathname === '/admin/users'
-                                        ? 'User Management'
-                                        : location.pathname === '/admin/dashboard'
-                                            ? (params.get('menu') || 'Dashboard')
-                                            : '';
+                                    : location.pathname === '/admin/requisitions'
+                                        ? 'Product Requisition'
+                                        : location.pathname === '/admin/users'
+                                            ? 'User Management'
+                                            : location.pathname === '/admin/dashboard'
+                                                ? (params.get('menu') || 'Dashboard')
+                                                : '';
 
     // MENU NAVIGATION - Search: MENU NAVIGATION
     const handleNavigation = (menuName) => {
@@ -91,6 +94,11 @@ const AdminSidebar = () => {
 
         if (menuName === 'Room Inventory') {
             navigate('/admin/room-inventory');
+            return;
+        }
+
+        if (menuName === 'Product Requisition') {
+            navigate('/admin/requisitions');
             return;
         }
 
