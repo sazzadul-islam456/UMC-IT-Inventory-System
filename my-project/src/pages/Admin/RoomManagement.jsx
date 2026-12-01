@@ -3,11 +3,12 @@ import { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router';
 
 import AdminSidebar from '../../components/AdminSidebar.jsx';
+import API_BASE_URL from '../../api.js';
+
 
 // ROOM MANAGEMENT PAGE - Search: ROOM MANAGEMENT PAGE
-
-const API_URL = 'http://127.0.0.1:3001/api/rooms';
-const DEPARTMENT_API_URL = 'http://127.0.0.1:3001/api/departments';
+const API_URL = `${API_BASE_URL}/rooms`;
+const DEPARTMENT_API_URL = `${API_BASE_URL}/departments`;
 
 const RoomManagement = () => {
     const navigate = useNavigate();
