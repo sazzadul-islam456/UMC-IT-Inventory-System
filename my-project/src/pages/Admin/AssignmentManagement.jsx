@@ -158,6 +158,8 @@ const AssignmentManagement = () => {
     // CURRENT PRODUCT STOCK UNITS
     const [availableUnits, setAvailableUnits] = useState([]);
     const [selectedUnitIds, setSelectedUnitIds] = useState([]);
+    const [availableUnitsByProduct, setAvailableUnitsByProduct] = useState({});
+    const [unitSearchTerms, setUnitSearchTerms] = useState({});
 
     // PRODUCTS ADDED TO CURRENT ASSIGNMENT
     const [assignmentProducts, setAssignmentProducts] = useState([]);
@@ -531,6 +533,10 @@ const AssignmentManagement = () => {
 
         try {
             const available = await fetchAvailableProductUnits(product);
+            setAvailableUnitsByProduct(prev => ({
+                ...prev,
+                [product._id]: available
+            }));
 
             // REAL STOCK UNIT LIMIT
             if (quantity > available.length) {
@@ -614,6 +620,57 @@ const AssignmentManagement = () => {
         }
     };
 
+    // SELECT OR DESELECT A SPECIFIC STOCK UNIT BY UNIT CODE
+    const handleUnitSelectionChange = (product, unitId, checked) => {
+        const currentProduct = assignmentProducts.find(
+            item => item.stockItemId === product._id
+        );
+
+        const available = availableUnitsByProduct[product._id] || [];
+
+        if (!currentProduct) return;
+
+        let selectedIds = [...currentProduct.stockUnitIds];
+
+        if (checked) {
+            if (selectedIds.includes(unitId)) return;
+
+            if (selectedIds.length >= available.length) {
+                setError('No more available stock units can be selected for this product.');
+                return;
+            }
+
+            selectedIds.push(unitId);
+        } else {
+            selectedIds = selectedIds.filter(id => id !== unitId);
+        }
+
+        if (selectedIds.length === 0) {
+            setAssignmentProducts(prev =>
+                prev.filter(item => item.stockItemId !== product._id)
+            );
+            return;
+        }
+
+        const selectedUnits = available.filter(unit =>
+            selectedIds.includes(unit._id)
+        );
+
+        setAssignmentProducts(prev => prev.map(item =>
+            item.stockItemId === product._id
+                ? {
+                    ...item,
+                    quantity: selectedIds.length,
+                    stockUnitIds: selectedIds,
+                    units: selectedUnits
+                }
+                : item
+        ));
+
+        setError('');
+        setSuccess('');
+    };
+
     // INCREASE PRODUCT QUANTITY
     const handleIncreaseQuantity = (product) => {
         const current = assignmentProducts.find(
@@ -666,6 +723,8 @@ const AssignmentManagement = () => {
 
         setAvailableUnits([]);
         setSelectedUnitIds([]);
+        setAvailableUnitsByProduct({});
+        setUnitSearchTerms({});
         setAssignmentProducts([]);
         setLoadingProductIds([]);
         setProductSearchTerm('');
@@ -1765,7 +1824,7 @@ const AssignmentManagement = () => {
                                                     </p>
 
                                                     <p className="text-xs text-blue-700 mt-1 leading-5">
-                                                        Set the quantity for each product. Available stock units will be selected automatically. You can select up to 20 different product types in one assignment.
+                                                        Set a quantity, then search and select the exact Unit Codes you want to assign. You can select up to 20 different product types in one assignment.
                                                     </p>
                                                 </div>
 
@@ -1787,7 +1846,7 @@ const AssignmentManagement = () => {
                                                                     type="text"
                                                                     value={productSearchTerm}
                                                                     onChange={e => setProductSearchTerm(e.target.value)}
-                                                                    placeholder="Search by product name, SKU, brand or model..."
+                                                                    placeholder="Search by product name, product code (SKU), brand or model..."
                                                                     className="w-full pl-11 pr-4 py-3 rounded-xl border border-slate-200 bg-slate-50 text-sm text-slate-700 outline-none focus:bg-white focus:border-blue-500 focus:ring-2 focus:ring-blue-100 transition"
                                                                 />
 
@@ -1909,7 +1968,7 @@ const AssignmentManagement = () => {
                                                         </button>
                                                     </div>
                                                 ) : (
-                                                    <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">
+                                                    <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4 items-start">
 
                                                         {filteredStockItems.map(product => {
                                                             const selectedProduct = assignmentProducts.find(
@@ -1963,7 +2022,7 @@ const AssignmentManagement = () => {
 
                                                                         <div className="bg-white rounded-xl border border-slate-100 p-3">
                                                                             <p className="text-[10px] uppercase tracking-wider text-slate-400 font-bold">
-                                                                                SKU
+                                                                                Product Code (SKU)
                                                                             </p>
 
                                                                             <p className="text-xs font-semibold text-slate-700 mt-1 break-all">
@@ -2049,6 +2108,70 @@ const AssignmentManagement = () => {
                                                                             </button>
                                                                         </div>
 
+                                                                        {isSelected && (
+                                                                            <div className="mt-4 p-3 rounded-xl bg-slate-50 border border-slate-200">
+                                                                                <div className="flex items-center justify-between gap-2 mb-2">
+                                                                                    <p className="text-xs font-bold text-slate-700">
+                                                                                        Select Specific Unit Codes
+                                                                                    </p>
+                                                                                    <span className="text-[10px] font-semibold text-blue-600">
+                                                                                        {selectedProduct?.stockUnitIds?.length || 0} Selected
+                                                                                    </span>
+                                                                                </div>
+
+                                                                                <input
+                                                                                    type="text"
+                                                                                    value={unitSearchTerms[product._id] || ''}
+                                                                                    onChange={e => setUnitSearchTerms(prev => ({
+                                                                                        ...prev,
+                                                                                        [product._id]: e.target.value
+                                                                                    }))}
+                                                                                    placeholder="Search Unit Code or suffix (e.g. 112)..."
+                                                                                    className="w-full px-3 py-2 rounded-lg border border-slate-200 bg-white text-xs text-slate-700 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
+                                                                                />
+                                                                                <p className="text-[10px] text-slate-400 mt-1">
+                                                                                    Tick the required Unit Codes and untick any automatically selected units you do not want.
+                                                                                </p>
+
+                                                                                <div className="mt-2 max-h-40 overflow-y-auto space-y-1">
+                                                                                    {(availableUnitsByProduct[product._id] || selectedProduct?.units || [])
+                                                                                        .filter(unit => {
+                                                                                            const search = (unitSearchTerms[product._id] || '').trim().toLowerCase();
+                                                                                            const unitCode = String(unit.unitCode || unit._id || '').toLowerCase();
+                                                                                            return !search || unitCode.includes(search);
+                                                                                        })
+                                                                                        .map(unit => (
+                                                                                            <label
+                                                                                                key={unit._id}
+                                                                                                className="flex items-center gap-2 px-2 py-2 rounded-lg bg-white border border-slate-100 hover:border-blue-200 cursor-pointer"
+                                                                                            >
+                                                                                                <input
+                                                                                                    type="checkbox"
+                                                                                                    checked={selectedProduct?.stockUnitIds?.includes(unit._id) || false}
+                                                                                                    onChange={e => handleUnitSelectionChange(product, unit._id, e.target.checked)}
+                                                                                                    disabled={submitting || isLoading}
+                                                                                                    className="w-4 h-4 accent-blue-600"
+                                                                                                />
+                                                                                                <span className="text-xs font-semibold text-slate-700">
+                                                                                                    {unit.unitCode || unit._id}
+                                                                                                </span>
+                                                                                            </label>
+                                                                                        ))}
+
+                                                                                    {(availableUnitsByProduct[product._id] || selectedProduct?.units || [])
+                                                                                        .filter(unit => {
+                                                                                            const search = (unitSearchTerms[product._id] || '').trim().toLowerCase();
+                                                                                            const unitCode = String(unit.unitCode || unit._id || '').toLowerCase();
+                                                                                            return !search || unitCode.includes(search);
+                                                                                        }).length === 0 && (
+                                                                                            <p className="text-[11px] text-slate-400 text-center py-3">
+                                                                                                No matching Unit Code found.
+                                                                                            </p>
+                                                                                        )}
+                                                                                </div>
+                                                                            </div>
+                                                                        )}
+
                                                                         <div className="mt-3 flex justify-between items-center">
                                                                             {isLoading ? (
                                                                                 <span className="text-xs text-blue-600 font-semibold">
@@ -2128,13 +2251,14 @@ const AssignmentManagement = () => {
                                                         </div>
                                                     ) : (
                                                         <div className="overflow-x-auto border border-slate-200 rounded-xl">
-                                                            <table className="w-full min-w-[650px] text-left">
+                                                            <table className="w-full min-w-[850px] text-left">
 
                                                                 <thead>
                                                                     <tr className="bg-slate-50 border-b border-slate-200 text-[10px] uppercase tracking-wider text-slate-500">
                                                                         <th className="p-4">#</th>
                                                                         <th className="p-4">Product Details</th>
                                                                         <th className="p-4">SKU</th>
+                                                                        <th className="p-4">Selected Unit Codes</th>
                                                                         <th className="p-4 text-center">Quantity</th>
                                                                         <th className="p-4 text-center">Action</th>
                                                                     </tr>
@@ -2167,6 +2291,19 @@ const AssignmentManagement = () => {
                                                                                 {item.productDetails.sku || 'N/A'}
                                                                             </td>
 
+                                                                            <td className="p-4">
+                                                                                <div className="flex flex-wrap gap-1.5 max-w-[320px]">
+                                                                                    {(item.units || []).map(unit => (
+                                                                                        <span
+                                                                                            key={unit._id}
+                                                                                            className="inline-flex px-2 py-1 rounded-md bg-blue-50 text-blue-700 text-[10px] font-semibold border border-blue-100"
+                                                                                        >
+                                                                                            {unit.unitCode || unit._id}
+                                                                                        </span>
+                                                                                    ))}
+                                                                                </div>
+                                                                            </td>
+
                                                                             <td className="p-4 text-center">
                                                                                 <span className="inline-flex min-w-10 justify-center px-3 py-2 rounded-lg bg-emerald-50 text-emerald-700 text-sm font-bold">
                                                                                     {item.quantity}
@@ -2188,7 +2325,7 @@ const AssignmentManagement = () => {
 
                                                                 <tfoot>
                                                                     <tr className="bg-blue-50">
-                                                                        <td colSpan="3" className="p-4 text-sm font-bold text-slate-700 text-right">
+                                                                        <td colSpan="4" className="p-4 text-sm font-bold text-slate-700 text-right">
                                                                             Total Devices
                                                                         </td>
 
