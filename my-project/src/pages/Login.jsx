@@ -380,6 +380,17 @@ const Login = () => {
 
                             </form>
 
+
+{/* PUBLIC INVENTORY OVERVIEW BUTTON */}
+<button
+    type="button"
+    onClick={() => navigate('/inventory-overview')}
+    className="w-full mt-5 py-3.5 rounded-xl border-2 border-blue-200 bg-blue-50 text-blue-800 font-bold hover:bg-blue-100 hover:border-blue-400 transition duration-300"
+>
+    View Inventory Overview →
+</button>
+
+
                             {/* Security Footer */}
                             <div className="mt-9 pt-6 border-t border-slate-100">
 

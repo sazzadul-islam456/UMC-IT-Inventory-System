@@ -7,7 +7,10 @@ import {
     Route
 } from 'react-router';
 
+
+
 import Login from './pages/Login.jsx';
+import InventoryOverview from './pages/InventoryOverview.jsx';
 import './App.css';
 import Root from './utils/Root.jsx';
 import ProtectedRoutes from './utils/ProtectedRoutes.jsx';
@@ -47,6 +50,10 @@ const App = () => {
             <Routes>
                 <Route path="/" element={<Root />} />
                 <Route path="/login" element={<Login />} />
+                <Route
+    path="/inventory-overview"
+    element={<InventoryOverview />}
+/>
 
                 <Route
                     path="/admin/dashboard"
