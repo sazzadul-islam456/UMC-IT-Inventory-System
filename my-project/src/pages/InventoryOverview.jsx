@@ -65,9 +65,24 @@ const InventoryOverview = () => {
         <div className="min-h-screen bg-[#F5F8FF] px-4 py-8 sm:px-8">
 
             <style>{`
+                .print-header {
+                    display: none;
+                }
+
                 @media print {
+                    @page {
+                        size: A4;
+                        margin: 13mm;
+                    }
+
+                    * {
+                        -webkit-print-color-adjust: exact !important;
+                        print-color-adjust: exact !important;
+                    }
+
                     body {
-                        background: white !important;
+                        background: #ffffff !important;
+                        font-family: Arial, sans-serif !important;
                     }
 
                     .no-print {
@@ -75,23 +90,149 @@ const InventoryOverview = () => {
                     }
 
                     .print-area {
-                        padding: 0 !important;
                         max-width: 100% !important;
+                        padding: 0 !important;
                     }
 
-                    .print-card {
+                    .print-header {
+                        display: flex !important;
+                        align-items: center;
+                        justify-content: space-between;
+                        border-bottom: 3px solid #0B2A5B;
+                        padding-bottom: 18px;
+                        margin-bottom: 25px;
+                    }
+
+                    .print-logo {
+                        width: 65px;
+                        height: 65px;
+                        border: 3px solid #0B2A5B;
+                        border-radius: 12px;
+                        display: flex;
+                        align-items: center;
+                        justify-content: center;
+                        font-size: 23px;
+                        font-weight: 900;
+                        color: #0B2A5B;
+                        letter-spacing: -2px;
+                        flex-shrink: 0;
+                    }
+
+                    .print-brand {
+                        flex: 1;
+                        margin-left: 15px;
+                    }
+
+                    .print-brand h2 {
+                        font-size: 19px;
+                        font-weight: 900;
+                        color: #0B2A5B;
+                        margin: 0;
+                        letter-spacing: 0.5px;
+                    }
+
+                    .print-brand p {
+                        font-size: 9px;
+                        color: #64748b;
+                        margin-top: 5px;
+                        letter-spacing: 1.2px;
+                    }
+
+                    .print-report-label {
+                        text-align: right;
+                        font-size: 10px;
+                        color: #475569;
+                        line-height: 1.8;
+                    }
+
+                    .print-area h1 {
+                        color: #0B2A5B !important;
+                        font-size: 24px !important;
+                    }
+
+                    .print-area h2 {
+                        color: #0B2A5B !important;
+                    }
+
+                    .print-area section {
+                        margin-bottom: 28px !important;
                         break-inside: avoid;
+                    }
+
+                    .print-area section > div:first-child {
+                        border-bottom: 1px solid #dbe4f0;
+                        padding-bottom: 10px;
+                    }
+
+                    .print-area .bg-white {
+                        border: 1px solid #dbe4f0 !important;
+                        border-radius: 10px !important;
                         box-shadow: none !important;
                     }
 
-                    @page {
-                        size: A4;
-                        margin: 15mm;
+                    .print-area .bg-slate-50 {
+                        background: #f5f8ff !important;
+                        border: 1px solid #dbe4f0 !important;
+                    }
+
+                    .print-area .rounded-2xl,
+                    .print-area .rounded-xl {
+                        border-radius: 10px !important;
+                    }
+
+                    .print-area .shadow-sm {
+                        box-shadow: none !important;
+                    }
+
+                    .print-area .text-green-600 {
+                        color: #15803d !important;
+                    }
+
+                    .print-area .text-blue-600 {
+                        color: #2563eb !important;
+                    }
+
+                    .print-area .text-red-600 {
+                        color: #dc2626 !important;
+                    }
+
+                    .print-area .text-orange-600 {
+                        color: #ea580c !important;
+                    }
+
+                    .print-area .print-footer {
+                        border-top: 2px solid #0B2A5B !important;
+                        padding-top: 15px !important;
+                        margin-top: 25px !important;
+                    }
+
+                    .print-area button {
+                        display: none !important;
                     }
                 }
             `}</style>
 
             <div className="print-area max-w-6xl mx-auto">
+
+                {/* PDF ONLY UMC BRAND HEADER */}
+                <div className="print-header">
+                    <div className="print-logo">
+                        UMC
+                    </div>
+
+                    <div className="print-brand">
+                        <h2>UNITED MEDICAL COLLEGE</h2>
+                        <p>INFORMATION TECHNOLOGY DEPARTMENT</p>
+                    </div>
+
+                    <div className="print-report-label">
+                        <strong>OFFICIAL REPORT</strong>
+                        <br />
+                        PUBLIC INVENTORY
+                        <br />
+                        Report Date: {data?.reportDate || 'N/A'}
+                    </div>
+                </div>
 
                 {/* HEADER */}
                 <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-5 mb-8">
@@ -230,7 +371,7 @@ const InventoryOverview = () => {
                         </section>
 
                         {/* FOOTER */}
-                        <div className="border-t border-slate-200 pt-6 mt-10 text-center">
+                        <div className="print-footer border-t border-slate-200 pt-6 mt-10 text-center">
                             <p className="text-sm font-bold text-blue-950">
                                 UNITED MEDICAL COLLEGE
                             </p>
@@ -251,4 +392,3 @@ const InventoryOverview = () => {
 };
 
 export default InventoryOverview;
-
