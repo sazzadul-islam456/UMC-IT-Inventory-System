@@ -27,6 +27,9 @@ import supplierReturnRoutes from './routestow/supplierReturnRoutes.js';
 // DASHBOARD AUDIT ROUTES IMPORT
 import dashboardAuditRoutes from './routestow/dashboardAuditRoutes.js';
 
+// PUBLIC INVENTORY OVERVIEW ROUTES IMPORT
+import publicOverviewRoutes from './routestow/publicOverviewRoutes.js';
+
 
  // REQUISITION ROUTES IMPORT
 import requisitionRoutes from './routestow/requisitionRoutes.js';
@@ -92,6 +95,9 @@ app.use('/api/assignments', assignmentRoutes);
 // DASHBOARD AUDIT ROUTES MOUNT
 app.use('/api/dashboard-audit', dashboardAuditRoutes);
 
+// PUBLIC INVENTORY OVERVIEW ROUTES MOUNT
+app.use('/api/public-overview', publicOverviewRoutes);
+
 
 // REQUISITION ROUTES MOUNT
 app.use('/api/requisitions', requisitionRoutes);
@@ -126,6 +132,7 @@ const startServer = async () => {
         console.log('SUPPLIER RETURN ROUTE REGISTERED');
         console.log('ASSIGNMENT ROUTE REGISTERED');
         console.log('DASHBOARD AUDIT ROUTE REGISTERED');
+        console.log('PUBLIC INVENTORY OVERVIEW ROUTE REGISTERED');
         console.log('REQUISITION ROUTE REGISTERED');
 
         app.listen(PORT, () => {
