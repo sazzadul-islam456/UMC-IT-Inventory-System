@@ -1,14 +1,108 @@
-
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, useRef } from 'react';
+import {
+    Warehouse,
+    ScanSearch,
+    UserRoundSearch,
+    Boxes,
+    Printer,
+    TriangleAlert,
+    RefreshCw,
+    X,
+    FileSearch2,
+    Layers3,
+    Hash,
+    UserCheck2,
+    Building,
+    PackageCheck
+} from 'lucide-react';
 import AdminSidebar from '../../components/AdminSidebar.jsx';
-
 import API_BASE_URL from '../../api.js';
-// API URLS
+
 // API URLS
 const ROOM_API_URL = `${API_BASE_URL}/rooms`;
 const DEPARTMENT_API_URL = `${API_BASE_URL}/departments`;
 const ROOM_INVENTORY_API_URL = `${API_BASE_URL}/assignments/room`;
 const ASSIGNMENT_API_URL = `${API_BASE_URL}/assignments`;
+
+// SCROLL REVEAL HOOK
+const useInView = (options = { threshold: 0.08, rootMargin: '0px 0px -30px 0px' }) => {
+    const ref = useRef(null);
+    const [isInView, setIsInView] = useState(false);
+
+    useEffect(() => {
+        const element = ref.current;
+        if (!element) return;
+
+        const observer = new IntersectionObserver(([entry]) => {
+            if (entry.isIntersecting) {
+                setIsInView(true);
+                observer.unobserve(element);
+            }
+        }, options);
+
+        observer.observe(element);
+        return () => observer.disconnect();
+    }, []);
+
+    return [ref, isInView];
+};
+
+// SCROLL REVEAL WRAPPER
+const ScrollReveal = ({ children, delay = 0, className = '', direction = 'up' }) => {
+    const [ref, isInView] = useInView();
+
+    const directionClasses = {
+        up: 'translate-y-6',
+        down: '-translate-y-6',
+        left: 'translate-x-6',
+        right: '-translate-x-6',
+        zoom: 'scale-95'
+    };
+
+    return (
+        <div
+            ref={ref}
+            className={`transition-all duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+                isInView
+                    ? 'opacity-100 translate-y-0 translate-x-0 scale-100'
+                    : `opacity-0 ${directionClasses[direction] || 'translate-y-6'}`
+            } ${className}`}
+            style={{ transitionDelay: `${delay}ms` }}
+        >
+            {children}
+        </div>
+    );
+};
+
+// SMOOTH ANIMATED NUMBER COUNTER
+const AnimatedNumber = ({ value, trigger = true }) => {
+    const target = Number(value) || 0;
+    const [display, setDisplay] = useState(0);
+
+    useEffect(() => {
+        if (!trigger) return;
+        if (target === 0) {
+            setDisplay(0);
+            return;
+        }
+        const duration = 750;
+        const startTime = performance.now();
+
+        const animate = (now) => {
+            const progress = Math.min((now - startTime) / duration, 1);
+            const eased = 1 - Math.pow(1 - progress, 4);
+            setDisplay(Math.round(target * eased));
+            if (progress < 1) {
+                requestAnimationFrame(animate);
+            }
+        };
+
+        const frameId = requestAnimationFrame(animate);
+        return () => cancelAnimationFrame(frameId);
+    }, [target, trigger]);
+
+    return <>{display.toLocaleString()}</>;
+};
 
 // ROOM & DEPARTMENT INVENTORY PAGE
 const RoomInventory = () => {
@@ -270,20 +364,20 @@ const RoomInventory = () => {
         setError('');
     };
 
-    // STATUS COLORS
+    // STATUS COLORS (DARK THEME)
     const getStatusStyle = status => {
         switch (status) {
             case 'Assigned':
-                return 'bg-emerald-100 text-emerald-700';
+                return 'border border-emerald-400/25 bg-emerald-500/15 text-emerald-300';
 
             case 'Damaged':
-                return 'bg-red-100 text-red-700';
+                return 'border border-rose-400/25 bg-rose-500/15 text-rose-300';
 
             case 'Under Repair':
-                return 'bg-orange-100 text-orange-700';
+                return 'border border-amber-400/25 bg-amber-500/15 text-amber-300';
 
             default:
-                return 'bg-slate-100 text-slate-700';
+                return 'border border-white/10 bg-white/10 text-slate-300';
         }
     };
 
@@ -687,545 +781,582 @@ const RoomInventory = () => {
     };
 
     return (
-        <div className="min-h-screen bg-slate-100">
+        <div className="min-h-screen bg-[#141a2b] text-white">
             <AdminSidebar />
 
             <main className="lg:ml-64 min-h-screen p-4 sm:p-6 lg:p-8">
+                <div className="mx-auto max-w-[1600px]">
 
-                {/* PAGE HEADER */}
-                <div className="mb-7">
-                    <div className="flex items-center gap-3 mb-2">
-                        <div className="w-11 h-11 rounded-xl bg-blue-600 flex items-center justify-center text-white text-xl shadow-sm">
-                            🏢
+                    {/* PAGE HEADER */}
+                    <ScrollReveal className="mb-7">
+                        <div className="group flex items-center gap-4 mb-2">
+                            <div className="w-14 h-14 rounded-2xl bg-amber-400 flex items-center justify-center text-slate-950 shadow-lg shadow-amber-400/20 transition-all duration-300 group-hover:scale-110 group-hover:rotate-6">
+                                <Warehouse className="h-7 w-7" strokeWidth={2.2} />
+                            </div>
+
+                            <div>
+                                <div className="mb-1 flex items-center gap-2">
+                                    <span className="relative flex h-2 w-2">
+                                        <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-amber-400 opacity-75"></span>
+                                        <span className="relative inline-flex h-2 w-2 rounded-full bg-amber-400"></span>
+                                    </span>
+                                    <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-amber-400">
+                                        United Medical College
+                                    </p>
+                                </div>
+
+                                <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-white">
+                                    Room & Department Inventory
+                                </h1>
+
+                                <p className="text-sm text-slate-400 mt-1">
+                                    View IT devices by room, department and receiver
+                                </p>
+                            </div>
                         </div>
+                    </ScrollReveal>
 
-                        <div>
-                            <h1 className="text-2xl font-bold text-slate-800">
-                                Room & Department Inventory
-                            </h1>
+                    {/* FILTER SECTION */}
+                    <ScrollReveal delay={80} className="bg-[#212b42] rounded-3xl border border-white/5 p-5 mb-6">
 
-                            <p className="text-sm text-slate-500 mt-1">
-                                View IT devices by room, department and receiver
-                            </p>
-                        </div>
-                    </div>
-                </div>
+                        <div className="flex items-center justify-between mb-5 gap-3">
+                            <div>
+                                <h2 className="text-base font-bold text-white">
+                                    Search Inventory
+                                </h2>
+                                <p className="text-xs text-slate-400 mt-1">
+                                    Search by department, room number or receiver name
+                                </p>
+                            </div>
 
-                {/* FILTER SECTION */}
-                <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 mb-6">
-
-                    <div className="flex items-center justify-between mb-5 gap-3">
-                        <div>
-                            <h2 className="text-base font-bold text-slate-800">
-                                Search Inventory
-                            </h2>
-                            <p className="text-xs text-slate-400 mt-1">
-                                Search by department, room number or receiver name
-                            </p>
-                        </div>
-
-                        <button
-                            onClick={handleResetFilters}
-                            className="text-sm font-semibold text-blue-600 hover:text-blue-800 whitespace-nowrap"
-                        >
-                            Reset Filters
-                        </button>
-                    </div>
-
-                    <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
-
-                        {/* DEPARTMENT */}
-                        <div>
-                            <label className="block text-sm font-semibold text-slate-600 mb-2">
-                                Department
-                            </label>
-
-                            <select
-                                value={selectedDepartment}
-                                onChange={e => handleDepartmentChange(e.target.value)}
-                                className="w-full h-11 px-3 border border-slate-300 rounded-lg bg-white text-sm text-slate-700 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
+                            <button
+                                onClick={handleResetFilters}
+                                className="group inline-flex items-center gap-2 rounded-2xl border border-white/10 bg-[#141a2b] px-4 py-2 text-sm font-semibold text-amber-400 hover:border-amber-400 hover:bg-amber-400 hover:text-slate-950 whitespace-nowrap transition-all duration-200 active:scale-95"
                             >
-                                <option value="">All Departments</option>
-
-                                {departments.map(department => (
-                                    <option key={department._id} value={department._id}>
-                                        {department.name}
-                                    </option>
-                                ))}
-                            </select>
+                                <RefreshCw className="h-4 w-4 transition-transform duration-500 group-hover:rotate-180" strokeWidth={2.2} />
+                                Reset Filters
+                            </button>
                         </div>
 
-                        {/* FLOOR */}
-                        <div>
-                            <label className="block text-sm font-semibold text-slate-600 mb-2">
-                                Floor Level
-                            </label>
+                        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
 
-                            <select
-                                value={selectedFloor}
-                                onChange={e => handleFloorChange(e.target.value)}
-                                className="w-full h-11 px-3 border border-slate-300 rounded-lg bg-white text-sm text-slate-700 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
-                            >
-                                <option value="">All Floors</option>
+                            {/* DEPARTMENT */}
+                            <div>
+                                <label className="block text-xs font-semibold text-slate-300 mb-2">
+                                    Department
+                                </label>
 
-                                {floorLevels.map((floor, index) => (
-                                    <option key={index} value={floor}>
-                                        {floor}
-                                    </option>
-                                ))}
-                            </select>
-                        </div>
+                                <select
+                                    value={selectedDepartment}
+                                    onChange={e => handleDepartmentChange(e.target.value)}
+                                    className="w-full h-11 px-3 border border-white/10 rounded-2xl bg-[#141a2b] text-sm text-white outline-none transition focus:border-amber-400"
+                                >
+                                    <option value="">All Departments</option>
 
-                        {/* ROOM SELECT */}
-                        <div>
-                            <label className="block text-sm font-semibold text-slate-600 mb-2">
-                                Select Room
-                            </label>
-
-                            <select
-                                value={selectedRoom}
-                                onChange={e => setSelectedRoom(e.target.value)}
-                                className="w-full h-11 px-3 border border-slate-300 rounded-lg bg-white text-sm text-slate-700 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
-                            >
-                                <option value="">All Rooms</option>
-
-                                {rooms
-                                    .filter(room => {
-                                        const departmentId =
-                                            room.department?._id || room.department;
-
-                                        return (
-                                            (!selectedDepartment ||
-                                                String(departmentId) === String(selectedDepartment)) &&
-                                            (!selectedFloor ||
-                                                String(room.floorLevel) === String(selectedFloor))
-                                        );
-                                    })
-                                    .map(room => (
-                                        <option key={room._id} value={room._id}>
-                                            {room.roomNumber || room.name}
-                                            {room.name && room.roomNumber
-                                                ? ` - ${room.name}`
-                                                : ''}
+                                    {departments.map(department => (
+                                        <option key={department._id} value={department._id}>
+                                            {department.name}
                                         </option>
                                     ))}
-                            </select>
-                        </div>
-
-                        {/* ROOM NUMBER SEARCH */}
-                        <div>
-                            <label className="block text-sm font-semibold text-slate-600 mb-2">
-                                Search Room Number
-                            </label>
-
-                            <div className="relative">
-                                <span className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400">
-                                    🔍
-                                </span>
-
-                                <input
-                                    type="text"
-                                    value={roomSearch}
-                                    onChange={e => handleRoomSearch(e.target.value)}
-                                    placeholder="Enter room number..."
-                                    className="w-full h-11 pl-10 pr-3 border border-slate-300 rounded-lg text-sm text-slate-700 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
-                                />
+                                </select>
                             </div>
-                        </div>
 
-                        {/* PERSON SEARCH */}
-                        <div>
-                            <label className="block text-sm font-semibold text-slate-600 mb-2">
-                                Person / Receiver Name
-                            </label>
+                            {/* FLOOR */}
+                            <div>
+                                <label className="block text-xs font-semibold text-slate-300 mb-2">
+                                    Floor Level
+                                </label>
 
-                            <div className="relative">
-                                <span className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400">
-                                    👤
-                                </span>
+                                <select
+                                    value={selectedFloor}
+                                    onChange={e => handleFloorChange(e.target.value)}
+                                    className="w-full h-11 px-3 border border-white/10 rounded-2xl bg-[#141a2b] text-sm text-white outline-none transition focus:border-amber-400"
+                                >
+                                    <option value="">All Floors</option>
 
-                                <input
-                                    type="text"
-                                    value={personSearch}
-                                    onChange={e => handlePersonSearch(e.target.value)}
-                                    placeholder="Enter receiver name or ID..."
-                                    className="w-full h-11 pl-10 pr-3 border border-slate-300 rounded-lg text-sm text-slate-700 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
-                                />
+                                    {floorLevels.map((floor, index) => (
+                                        <option key={index} value={floor}>
+                                            {floor}
+                                        </option>
+                                    ))}
+                                </select>
                             </div>
+
+                            {/* ROOM SELECT */}
+                            <div>
+                                <label className="block text-xs font-semibold text-slate-300 mb-2">
+                                    Select Room
+                                </label>
+
+                                <select
+                                    value={selectedRoom}
+                                    onChange={e => setSelectedRoom(e.target.value)}
+                                    className="w-full h-11 px-3 border border-white/10 rounded-2xl bg-[#141a2b] text-sm text-white outline-none transition focus:border-amber-400"
+                                >
+                                    <option value="">All Rooms</option>
+
+                                    {rooms
+                                        .filter(room => {
+                                            const departmentId =
+                                                room.department?._id || room.department;
+
+                                            return (
+                                                (!selectedDepartment ||
+                                                    String(departmentId) === String(selectedDepartment)) &&
+                                                (!selectedFloor ||
+                                                    String(room.floorLevel) === String(selectedFloor))
+                                            );
+                                        })
+                                        .map(room => (
+                                            <option key={room._id} value={room._id}>
+                                                {room.roomNumber || room.name}
+                                                {room.name && room.roomNumber
+                                                    ? ` - ${room.name}`
+                                                    : ''}
+                                            </option>
+                                        ))}
+                                </select>
+                            </div>
+
+                            {/* ROOM NUMBER SEARCH */}
+                            <div>
+                                <label className="block text-xs font-semibold text-slate-300 mb-2">
+                                    Search Room Number
+                                </label>
+
+                                <div className="group relative">
+                                    <ScanSearch className="absolute left-3.5 top-1/2 -translate-y-1/2 h-5 w-5 text-slate-500 transition-all duration-300 group-focus-within:scale-110 group-focus-within:rotate-6 group-focus-within:text-amber-400" />
+
+                                    <input
+                                        type="text"
+                                        value={roomSearch}
+                                        onChange={e => handleRoomSearch(e.target.value)}
+                                        placeholder="Enter room number..."
+                                        className="w-full h-11 pl-11 pr-3 border border-white/10 rounded-2xl bg-[#141a2b] text-sm text-white outline-none transition placeholder:text-slate-500 focus:border-amber-400"
+                                    />
+                                </div>
+                            </div>
+
+                            {/* PERSON SEARCH */}
+                            <div>
+                                <label className="block text-xs font-semibold text-slate-300 mb-2">
+                                    Person / Receiver Name
+                                </label>
+
+                                <div className="group relative">
+                                    <UserRoundSearch className="absolute left-3.5 top-1/2 -translate-y-1/2 h-5 w-5 text-slate-500 transition-all duration-300 group-focus-within:scale-110 group-focus-within:rotate-6 group-focus-within:text-amber-400" />
+
+                                    <input
+                                        type="text"
+                                        value={personSearch}
+                                        onChange={e => handlePersonSearch(e.target.value)}
+                                        placeholder="Enter receiver name or ID..."
+                                        className="w-full h-11 pl-11 pr-3 border border-white/10 rounded-2xl bg-[#141a2b] text-sm text-white outline-none transition placeholder:text-slate-500 focus:border-amber-400"
+                                    />
+                                </div>
+                            </div>
+
                         </div>
 
-                    </div>
-
-                    <p className="text-xs text-slate-400 mt-4">
-                        {filteredRoomCards.length} room(s) found
-                    </p>
-                </div>
-
-                {/* INITIAL LOADING */}
-                {initialLoading && (
-                    <div className="bg-white rounded-xl p-10 text-center border border-slate-200">
-                        <div className="animate-spin w-8 h-8 border-4 border-blue-600 border-t-transparent rounded-full mx-auto mb-3"></div>
-                        <p className="text-sm text-slate-500">
-                            Loading room and department inventory...
+                        <p className="text-xs text-slate-400 mt-4">
+                            {filteredRoomCards.length} room(s) found
                         </p>
-                    </div>
-                )}
+                    </ScrollReveal>
 
-                {/* ERROR */}
-                {!initialLoading && error && (
-                    <div className="bg-red-50 border border-red-200 rounded-xl p-4 mb-6">
-                        <p className="text-sm font-medium text-red-700">
-                            ⚠️ {error}
-                        </p>
-                    </div>
-                )}
+                    {/* INITIAL LOADING */}
+                    {initialLoading && (
+                        <div className="bg-[#212b42] rounded-3xl p-12 text-center border border-white/5">
+                            <div className="animate-spin w-12 h-12 border-4 border-white/10 border-t-amber-400 rounded-full mx-auto mb-4"></div>
+                            <p className="animate-pulse text-sm text-slate-400">
+                                Loading room and department inventory...
+                            </p>
+                        </div>
+                    )}
 
-                {/* INVENTORY ROOM CARDS */}
-                {!initialLoading && !error && (
-                    <>
-                        {loading ? (
-                            <div className="bg-white rounded-xl p-10 text-center border border-slate-200">
-                                <div className="animate-spin w-8 h-8 border-4 border-blue-600 border-t-transparent rounded-full mx-auto mb-3"></div>
-                                <p className="text-sm text-slate-500">
-                                    Loading room devices...
-                                </p>
-                            </div>
-                        ) : filteredRoomCards.length === 0 ? (
-                            <div className="bg-white border border-slate-200 rounded-2xl shadow-sm p-12 text-center">
-                                <div className="text-5xl mb-4">📦</div>
+                    {/* ERROR */}
+                    {!initialLoading && error && (
+                        <div className="room-fade-in bg-rose-500/10 border border-rose-400/30 rounded-2xl p-4 mb-6 flex items-center gap-3 text-rose-300">
+                            <TriangleAlert className="h-6 w-6 shrink-0" />
+                            <p className="text-sm font-medium">
+                                {error}
+                            </p>
+                        </div>
+                    )}
 
-                                <h2 className="text-lg font-bold text-slate-700">
-                                    No Room Found
-                                </h2>
+                    {/* INVENTORY ROOM CARDS */}
+                    {!initialLoading && !error && (
+                        <>
+                            {loading ? (
+                                <div className="bg-[#212b42] rounded-3xl p-12 text-center border border-white/5">
+                                    <div className="animate-spin w-12 h-12 border-4 border-white/10 border-t-amber-400 rounded-full mx-auto mb-4"></div>
+                                    <p className="animate-pulse text-sm text-slate-400">
+                                        Loading room devices...
+                                    </p>
+                                </div>
+                            ) : filteredRoomCards.length === 0 ? (
+                                <div className="group room-fade-in bg-[#212b42] border border-white/5 rounded-3xl p-14 text-center">
+                                    <div className="mx-auto mb-5 flex h-24 w-24 items-center justify-center rounded-3xl bg-[#141a2b] text-slate-500 transition-all duration-300 group-hover:scale-110 group-hover:rotate-6">
+                                        <Boxes className="h-12 w-12" />
+                                    </div>
 
-                                <p className="text-sm text-slate-500 mt-2">
-                                    No room or inventory information matches your search.
-                                </p>
-                            </div>
-                        ) : (
-                            <div className="grid grid-cols-1 xl:grid-cols-2 gap-5">
+                                    <h2 className="text-lg font-bold text-slate-200">
+                                        No Room Found
+                                    </h2>
 
-                                {filteredRoomCards.map(room => {
-                                    const details = room.roomDetails || room;
-                                    const assets = room.assets || [];
-                                    const counts = getRoomCounts(assets);
-                                    const productSummary = getProductSummary(assets);
-                                    const receivers = getRoomReceivers(room._id);
+                                    <p className="text-sm text-slate-500 mt-2">
+                                        No room or inventory information matches your search.
+                                    </p>
+                                </div>
+                            ) : (
+                                <div className="grid grid-cols-1 xl:grid-cols-2 gap-5">
 
-                                    return (
-                                        <div
-                                            key={room._id}
-                                            className="bg-white rounded-2xl border border-orange-200 border-l-4 border-l-orange-500 shadow-sm overflow-hidden"
-                                        >
-                                            {/* CARD HEADER */}
-                                            <div className="p-5 border-b border-slate-100">
-                                                <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3">
-                                                    <div>
-                                                        <p className="text-xs font-bold uppercase tracking-wider text-orange-600 mb-2">
-                                                            Room Inventory
-                                                        </p>
+                                    {filteredRoomCards.map((room, cardIndex) => {
+                                        const details = room.roomDetails || room;
+                                        const assets = room.assets || [];
+                                        const counts = getRoomCounts(assets);
+                                        const productSummary = getProductSummary(assets);
+                                        const receivers = getRoomReceivers(room._id);
 
-                                                        <h2 className="text-xl font-bold text-blue-800">
-                                                            {details.roomNumber || details.name || 'Room'}
-                                                        </h2>
+                                        return (
+                                            <ScrollReveal
+                                                key={room._id}
+                                                delay={Math.min(cardIndex * 60, 300)}
+                                                className="group relative bg-[#212b42] rounded-3xl border border-white/5 overflow-hidden transition-all duration-300 hover:-translate-y-1 hover:border-white/15 hover:bg-[#26324d]"
+                                            >
+                                                <div className="absolute left-0 top-0 h-1 w-full bg-amber-400 opacity-80" />
 
-                                                        <p className="text-sm text-slate-500 mt-1">
-                                                            {details.name && details.roomNumber
-                                                                ? details.name
-                                                                : 'Room details'}
-                                                        </p>
-                                                    </div>
+                                                {/* CARD HEADER */}
+                                                <div className="p-5 pt-6 border-b border-white/5">
+                                                    <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3">
+                                                        <div>
+                                                            <p className="text-[11px] font-bold uppercase tracking-wider text-amber-400 mb-2">
+                                                                Room Inventory
+                                                            </p>
 
-                                                    <div className="bg-blue-50 border border-blue-100 rounded-xl px-4 py-3 text-center min-w-24">
-                                                        <p className="text-xs font-semibold text-blue-600">
-                                                            Total Devices
-                                                        </p>
-                                                        <p className="text-2xl font-bold text-blue-800 mt-1">
-                                                            {assets.length}
-                                                        </p>
-                                                    </div>
-                                                </div>
-                                            </div>
+                                                            <h2 className="text-xl font-extrabold text-white">
+                                                                {details.roomNumber || details.name || 'Room'}
+                                                            </h2>
 
-                                            {/* ROOM INFORMATION */}
-                                            <div className="p-5 grid grid-cols-2 gap-4">
-                                                <div>
-                                                    <p className="text-xs text-slate-400 font-medium">
-                                                        Department
-                                                    </p>
-                                                    <p className="text-sm font-bold text-blue-800 mt-1">
-                                                        {details.department?.name ||
-                                                            departments.find(department =>
-                                                                department._id === (room.department?._id || room.department)
-                                                            )?.name ||
-                                                            'N/A'}
-                                                    </p>
-                                                </div>
+                                                            <p className="text-sm text-slate-400 mt-1">
+                                                                {details.name && details.roomNumber
+                                                                    ? details.name
+                                                                    : 'Room details'}
+                                                            </p>
+                                                        </div>
 
-                                                <div>
-                                                    <p className="text-xs text-slate-400 font-medium">
-                                                        Floor Level
-                                                    </p>
-                                                    <p className="text-sm font-bold text-blue-800 mt-1">
-                                                        {details.floorLevel ?? 'N/A'}
-                                                    </p>
-                                                </div>
-
-                                                <div>
-                                                    <p className="text-xs text-slate-400 font-medium">
-                                                        Room In-Charge
-                                                    </p>
-                                                    <p className="text-sm font-bold text-blue-800 mt-1">
-                                                        {details.inCharge || 'N/A'}
-                                                    </p>
-                                                </div>
-
-                                                <div>
-                                                    <p className="text-xs text-slate-400 font-medium">
-                                                        Room Number
-                                                    </p>
-                                                    <p className="text-sm font-bold text-blue-800 mt-1">
-                                                        {details.roomNumber || 'N/A'}
-                                                    </p>
-                                                </div>
-                                            </div>
-
-                                            {/* STATUS SUMMARY */}
-                                            <div className="px-5 pb-5">
-                                                <div className="grid grid-cols-3 gap-2">
-                                                    <div className="bg-emerald-50 rounded-lg p-3 text-center">
-                                                        <p className="text-xs text-emerald-700 font-medium">
-                                                            Assigned
-                                                        </p>
-                                                        <p className="text-lg font-bold text-emerald-700 mt-1">
-                                                            {counts.assigned}
-                                                        </p>
-                                                    </div>
-
-                                                    <div className="bg-red-50 rounded-lg p-3 text-center">
-                                                        <p className="text-xs text-red-700 font-medium">
-                                                            Damaged
-                                                        </p>
-                                                        <p className="text-lg font-bold text-red-700 mt-1">
-                                                            {counts.damaged}
-                                                        </p>
-                                                    </div>
-
-                                                    <div className="bg-orange-50 rounded-lg p-3 text-center">
-                                                        <p className="text-xs text-orange-700 font-medium">
-                                                            Under Repair
-                                                        </p>
-                                                        <p className="text-lg font-bold text-orange-700 mt-1">
-                                                            {counts.repair}
-                                                        </p>
+                                                        <div className="bg-[#141a2b] border border-white/10 rounded-2xl px-4 py-3 text-center min-w-28 transition-transform duration-300 group-hover:scale-105">
+                                                            <p className="text-xs font-semibold text-amber-400 flex items-center justify-center gap-1">
+                                                                <PackageCheck className="h-4 w-4" />
+                                                                Devices
+                                                            </p>
+                                                            <p className="text-2xl font-extrabold text-white mt-1">
+                                                                <AnimatedNumber value={assets.length} />
+                                                            </p>
+                                                        </div>
                                                     </div>
                                                 </div>
-                                            </div>
 
-                                            {/* PRODUCT-WISE SUMMARY */}
-                                            <div className="px-5 pb-5">
-                                                <div className="flex items-center justify-between mb-3">
-                                                    <h3 className="text-sm font-bold text-blue-800">
-                                                        Product-wise Inventory
-                                                    </h3>
+                                                {/* ROOM INFORMATION */}
+                                                <div className="p-5 grid grid-cols-2 gap-4">
+                                                    <div className="flex items-start gap-3">
+                                                        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-blue-500/20 text-blue-300 transition-transform duration-300 group-hover:scale-105">
+                                                            <Building className="h-5 w-5" />
+                                                        </div>
+                                                        <div>
+                                                            <p className="text-xs text-slate-500 font-medium">
+                                                                Department
+                                                            </p>
+                                                            <p className="text-sm font-bold text-slate-200 mt-0.5">
+                                                                {details.department?.name ||
+                                                                    departments.find(department =>
+                                                                        department._id === (room.department?._id || room.department)
+                                                                    )?.name ||
+                                                                    'N/A'}
+                                                            </p>
+                                                        </div>
+                                                    </div>
 
-                                                    <span className="text-xs text-slate-400">
-                                                        {productSummary.length} product type(s)
-                                                    </span>
+                                                    <div className="flex items-start gap-3">
+                                                        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-violet-500/20 text-violet-300 transition-transform duration-300 group-hover:scale-105">
+                                                            <Layers3 className="h-5 w-5" />
+                                                        </div>
+                                                        <div>
+                                                            <p className="text-xs text-slate-500 font-medium">
+                                                                Floor Level
+                                                            </p>
+                                                            <p className="text-sm font-bold text-slate-200 mt-0.5">
+                                                                {details.floorLevel ?? 'N/A'}
+                                                            </p>
+                                                        </div>
+                                                    </div>
+
+                                                    <div className="flex items-start gap-3">
+                                                        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-500/20 text-emerald-300 transition-transform duration-300 group-hover:scale-105">
+                                                            <UserCheck2 className="h-5 w-5" />
+                                                        </div>
+                                                        <div>
+                                                            <p className="text-xs text-slate-500 font-medium">
+                                                                Room In-Charge
+                                                            </p>
+                                                            <p className="text-sm font-bold text-slate-200 mt-0.5">
+                                                                {details.inCharge || 'N/A'}
+                                                            </p>
+                                                        </div>
+                                                    </div>
+
+                                                    <div className="flex items-start gap-3">
+                                                        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-amber-500/20 text-amber-300 transition-transform duration-300 group-hover:scale-105">
+                                                            <Hash className="h-5 w-5" />
+                                                        </div>
+                                                        <div>
+                                                            <p className="text-xs text-slate-500 font-medium">
+                                                                Room Number
+                                                            </p>
+                                                            <p className="text-sm font-bold text-slate-200 mt-0.5">
+                                                                {details.roomNumber || 'N/A'}
+                                                            </p>
+                                                        </div>
+                                                    </div>
                                                 </div>
 
-                                                {productSummary.length === 0 ? (
-                                                    <div className="bg-slate-50 border border-slate-100 rounded-xl p-5 text-center">
-                                                        <p className="text-sm text-slate-500">
-                                                            No product information available.
-                                                        </p>
+                                                {/* STATUS SUMMARY */}
+                                                <div className="px-5 pb-5">
+                                                    <div className="grid grid-cols-3 gap-2">
+                                                        <div className="border border-emerald-400/20 bg-emerald-500/10 rounded-2xl p-3 text-center transition-transform duration-200 hover:scale-[1.03]">
+                                                            <p className="text-xs text-emerald-300 font-medium">
+                                                                Assigned
+                                                            </p>
+                                                            <p className="text-lg font-extrabold text-emerald-400 mt-1">
+                                                                <AnimatedNumber value={counts.assigned} />
+                                                            </p>
+                                                        </div>
+
+                                                        <div className="border border-rose-400/20 bg-rose-500/10 rounded-2xl p-3 text-center transition-transform duration-200 hover:scale-[1.03]">
+                                                            <p className="text-xs text-rose-300 font-medium">
+                                                                Damaged
+                                                            </p>
+                                                            <p className="text-lg font-extrabold text-rose-400 mt-1">
+                                                                <AnimatedNumber value={counts.damaged} />
+                                                            </p>
+                                                        </div>
+
+                                                        <div className="border border-amber-400/20 bg-amber-500/10 rounded-2xl p-3 text-center transition-transform duration-200 hover:scale-[1.03]">
+                                                            <p className="text-xs text-amber-300 font-medium">
+                                                                Under Repair
+                                                            </p>
+                                                            <p className="text-lg font-extrabold text-amber-400 mt-1">
+                                                                <AnimatedNumber value={counts.repair} />
+                                                            </p>
+                                                        </div>
                                                     </div>
-                                                ) : (
-                                                    <div className="overflow-x-auto border border-slate-200 rounded-xl">
-                                                        <table className="w-full text-sm text-left">
-                                                            <thead className="bg-blue-50 text-blue-900">
-                                                                <tr>
-                                                                    <th className="px-3 py-2.5">Product</th>
-                                                                    <th className="px-3 py-2.5 text-center">Total</th>
-                                                                    <th className="px-3 py-2.5 text-center">Assigned</th>
-                                                                    <th className="px-3 py-2.5 text-center">Damaged</th>
-                                                                    <th className="px-3 py-2.5 text-center">Repair</th>
-                                                                </tr>
-                                                            </thead>
+                                                </div>
 
-                                                            <tbody className="divide-y divide-slate-100">
-                                                                {productSummary.map((product, index) => (
-                                                                    <tr key={`${product.name}-${product.brand}-${product.model}-${index}`}>
-                                                                        <td className="px-3 py-3">
-                                                                            <p className="font-semibold text-slate-800">
-                                                                                {product.name}
-                                                                            </p>
+                                                {/* PRODUCT-WISE SUMMARY */}
+                                                <div className="px-5 pb-5">
+                                                    <div className="flex items-center justify-between mb-3">
+                                                        <h3 className="text-sm font-bold text-white">
+                                                            Product-wise Inventory
+                                                        </h3>
 
-                                                                            {(product.brand || product.model) && (
-                                                                                <p className="text-xs text-slate-400 mt-1">
-                                                                                    {[product.brand, product.model].filter(Boolean).join(' / ')}
-                                                                                </p>
-                                                                            )}
-                                                                        </td>
+                                                        <span className="text-xs text-slate-400">
+                                                            {productSummary.length} product type(s)
+                                                        </span>
+                                                    </div>
 
-                                                                        <td className="px-3 py-3 text-center font-bold text-blue-800">
-                                                                            {product.total}
-                                                                        </td>
-
-                                                                        <td className="px-3 py-3 text-center text-emerald-700 font-semibold">
-                                                                            {product.assigned}
-                                                                        </td>
-
-                                                                        <td className="px-3 py-3 text-center text-red-700 font-semibold">
-                                                                            {product.damaged}
-                                                                        </td>
-
-                                                                        <td className="px-3 py-3 text-center text-orange-700 font-semibold">
-                                                                            {product.repair}
-                                                                        </td>
+                                                    {productSummary.length === 0 ? (
+                                                        <div className="bg-[#141a2b] border border-white/5 rounded-2xl p-5 text-center">
+                                                            <p className="text-sm text-slate-500">
+                                                                No product information available.
+                                                            </p>
+                                                        </div>
+                                                    ) : (
+                                                        <div className="overflow-x-auto border border-white/5 rounded-2xl">
+                                                            <table className="w-full text-sm text-left">
+                                                                <thead className="bg-[#1a2236] text-slate-300">
+                                                                    <tr>
+                                                                        <th className="px-3 py-2.5">Product</th>
+                                                                        <th className="px-3 py-2.5 text-center">Total</th>
+                                                                        <th className="px-3 py-2.5 text-center">Assigned</th>
+                                                                        <th className="px-3 py-2.5 text-center">Damaged</th>
+                                                                        <th className="px-3 py-2.5 text-center">Repair</th>
                                                                     </tr>
-                                                                ))}
-                                                            </tbody>
-                                                        </table>
-                                                    </div>
-                                                )}
-                                            </div>
+                                                                </thead>
 
-                                            {/* DEVICE PREVIEW */}
-                                            <div className="px-5 pb-5">
-                                                <div className="flex items-center justify-between mb-3">
-                                                    <h3 className="text-sm font-bold text-blue-800">
-                                                        Room Devices
-                                                    </h3>
+                                                                <tbody className="divide-y divide-white/5 bg-[#141a2b]/60">
+                                                                    {productSummary.map((product, index) => (
+                                                                        <tr key={`${product.name}-${product.brand}-${product.model}-${index}`} className="transition-colors hover:bg-white/5">
+                                                                            <td className="px-3 py-3">
+                                                                                <p className="font-semibold text-white">
+                                                                                    {product.name}
+                                                                                </p>
 
-                                                    <span className="text-xs text-slate-400">
-                                                        {assets.length} device(s)
-                                                    </span>
+                                                                                {(product.brand || product.model) && (
+                                                                                    <p className="text-xs text-slate-500 mt-1">
+                                                                                        {[product.brand, product.model].filter(Boolean).join(' / ')}
+                                                                                    </p>
+                                                                                )}
+                                                                            </td>
+
+                                                                            <td className="px-3 py-3 text-center font-bold text-white">
+                                                                                {product.total}
+                                                                            </td>
+
+                                                                            <td className="px-3 py-3 text-center text-emerald-400 font-semibold">
+                                                                                {product.assigned}
+                                                                            </td>
+
+                                                                            <td className="px-3 py-3 text-center text-rose-400 font-semibold">
+                                                                                {product.damaged}
+                                                                            </td>
+
+                                                                            <td className="px-3 py-3 text-center text-amber-400 font-semibold">
+                                                                                {product.repair}
+                                                                            </td>
+                                                                        </tr>
+                                                                    ))}
+                                                                </tbody>
+                                                            </table>
+                                                        </div>
+                                                    )}
                                                 </div>
 
-                                                {assets.length === 0 ? (
-                                                    <div className="bg-slate-50 border border-slate-100 rounded-xl p-5 text-center">
-                                                        <p className="text-sm text-slate-500">
-                                                            No assigned devices in this room.
-                                                        </p>
+                                                {/* DEVICE PREVIEW */}
+                                                <div className="px-5 pb-5">
+                                                    <div className="flex items-center justify-between mb-3">
+                                                        <h3 className="text-sm font-bold text-white">
+                                                            Room Devices
+                                                        </h3>
+
+                                                        <span className="text-xs text-slate-400">
+                                                            {assets.length} device(s)
+                                                        </span>
                                                     </div>
-                                                ) : (
-                                                    <div className="space-y-2">
-                                                        {assets.slice(0, 3).map(asset => (
-                                                            <div
-                                                                key={asset._id}
-                                                                className="flex items-center justify-between gap-3 bg-slate-50 border border-slate-100 rounded-lg p-3"
-                                                            >
-                                                                <div className="min-w-0">
-                                                                    <p className="text-sm font-semibold text-slate-800 truncate">
-                                                                        {asset.name ||
-                                                                            asset.stockItem?.name ||
-                                                                            'N/A'}
+
+                                                    {assets.length === 0 ? (
+                                                        <div className="bg-[#141a2b] border border-white/5 rounded-2xl p-5 text-center">
+                                                            <p className="text-sm text-slate-500">
+                                                                No assigned devices in this room.
+                                                            </p>
+                                                        </div>
+                                                    ) : (
+                                                        <div className="space-y-2">
+                                                            {assets.slice(0, 3).map(asset => (
+                                                                <div
+                                                                    key={asset._id}
+                                                                    className="flex items-center justify-between gap-3 bg-[#141a2b] border border-white/5 rounded-2xl p-3 transition-colors hover:border-white/15"
+                                                                >
+                                                                    <div className="min-w-0">
+                                                                        <p className="text-sm font-semibold text-white truncate">
+                                                                            {asset.name ||
+                                                                                asset.stockItem?.name ||
+                                                                                'N/A'}
+                                                                        </p>
+
+                                                                        <p className="font-mono text-xs text-amber-400 mt-1">
+                                                                            {asset.assetId || 'No Asset ID'}
+                                                                        </p>
+                                                                    </div>
+
+                                                                    <span className={`inline-flex px-2.5 py-1 rounded-full text-xs font-bold whitespace-nowrap ${getStatusStyle(asset.status)}`}>
+                                                                        {asset.status}
+                                                                    </span>
+                                                                </div>
+                                                            ))}
+
+                                                            {assets.length > 3 && (
+                                                                <p className="text-xs text-center text-slate-500 pt-1">
+                                                                    + {assets.length - 3} more device(s)
+                                                                </p>
+                                                            )}
+                                                        </div>
+                                                    )}
+                                                </div>
+
+                                                {/* RECEIVER INFORMATION */}
+                                                <div className="px-5 pb-5">
+                                                    <div className="flex items-center justify-between mb-3">
+                                                        <h3 className="text-sm font-bold text-white">
+                                                            Room Receivers
+                                                        </h3>
+
+                                                        <span className="text-xs text-slate-400">
+                                                            {receivers.length} receiver(s)
+                                                        </span>
+                                                    </div>
+
+                                                    {receivers.length === 0 ? (
+                                                        <div className="bg-[#141a2b] border border-white/5 rounded-2xl p-3">
+                                                            <p className="text-xs text-slate-500">
+                                                                No receiver information available.
+                                                            </p>
+                                                        </div>
+                                                    ) : (
+                                                        <div className="space-y-2">
+                                                            {receivers.slice(0, 2).map((receiver, index) => (
+                                                                <div
+                                                                    key={`${receiver.employeeId || receiver.name}-${index}`}
+                                                                    className="bg-[#141a2b] border border-blue-400/20 rounded-2xl p-3"
+                                                                >
+                                                                    <p className="text-sm font-bold text-blue-300">
+                                                                        {receiver.name || 'N/A'}
                                                                     </p>
 
-                                                                    <p className="text-xs text-blue-700 mt-1">
-                                                                        {asset.assetId || 'No Asset ID'}
+                                                                    <p className="text-xs text-slate-400 mt-1">
+                                                                        Employee ID: {receiver.employeeId || 'N/A'}
+                                                                    </p>
+
+                                                                    <p className="text-xs text-slate-400 mt-1">
+                                                                        Designation: {receiver.designation || 'N/A'}
                                                                     </p>
                                                                 </div>
+                                                            ))}
 
-                                                                <span className={`inline-flex px-2.5 py-1 rounded-full text-xs font-bold whitespace-nowrap ${getStatusStyle(asset.status)}`}>
-                                                                    {asset.status}
-                                                                </span>
-                                                            </div>
-                                                        ))}
-
-                                                        {assets.length > 3 && (
-                                                            <p className="text-xs text-center text-slate-400 pt-1">
-                                                                + {assets.length - 3} more device(s)
-                                                            </p>
-                                                        )}
-                                                    </div>
-                                                )}
-                                            </div>
-
-                                            {/* RECEIVER INFORMATION */}
-                                            <div className="px-5 pb-5">
-                                                <div className="flex items-center justify-between mb-3">
-                                                    <h3 className="text-sm font-bold text-blue-800">
-                                                        Room Receivers
-                                                    </h3>
-
-                                                    <span className="text-xs text-slate-400">
-                                                        {receivers.length} receiver(s)
-                                                    </span>
+                                                            {receivers.length > 2 && (
+                                                                <p className="text-xs text-center text-slate-500">
+                                                                    + {receivers.length - 2} more receiver(s)
+                                                                </p>
+                                                            )}
+                                                        </div>
+                                                    )}
                                                 </div>
 
-                                                {receivers.length === 0 ? (
-                                                    <div className="bg-slate-50 border border-slate-100 rounded-lg p-3">
-                                                        <p className="text-xs text-slate-500">
-                                                            No receiver information available.
-                                                        </p>
-                                                    </div>
-                                                ) : (
-                                                    <div className="space-y-2">
-                                                        {receivers.slice(0, 2).map((receiver, index) => (
-                                                            <div
-                                                                key={`${receiver.employeeId || receiver.name}-${index}`}
-                                                                className="bg-blue-50 border border-blue-100 rounded-lg p-3"
-                                                            >
-                                                                <p className="text-sm font-bold text-blue-800">
-                                                                    {receiver.name || 'N/A'}
-                                                                </p>
+                                                {/* CARD ACTIONS */}
+                                                <div className="px-5 py-4 bg-[#1a2236]/80 border-t border-white/5 flex flex-wrap gap-3">
+                                                    <button
+                                                        onClick={() => setSelectedDetails(room)}
+                                                        className="inline-flex items-center justify-center gap-2 flex-1 min-w-28 bg-amber-400 hover:bg-amber-300 text-slate-950 text-sm font-bold py-2.5 px-4 rounded-2xl transition-all duration-200 hover:-translate-y-0.5 active:scale-95"
+                                                    >
+                                                        <FileSearch2 className="h-4 w-4" />
+                                                        View Details
+                                                    </button>
 
-                                                                <p className="text-xs text-slate-500 mt-1">
-                                                                    Employee ID: {receiver.employeeId || 'N/A'}
-                                                                </p>
+                                                    <button
+                                                        onClick={() => handlePrintDetails(room)}
+                                                        className="inline-flex items-center justify-center gap-2 flex-1 min-w-28 bg-[#141a2b] border border-white/10 hover:border-amber-400 hover:text-amber-300 text-slate-200 text-sm font-semibold py-2.5 px-4 rounded-2xl transition-all duration-200 hover:-translate-y-0.5 active:scale-95"
+                                                    >
+                                                        <Printer className="h-4 w-4" />
+                                                        Print Details
+                                                    </button>
+                                                </div>
+                                            </ScrollReveal>
+                                        );
+                                    })}
 
-                                                                <p className="text-xs text-slate-500 mt-1">
-                                                                    Designation: {receiver.designation || 'N/A'}
-                                                                </p>
-                                                            </div>
-                                                        ))}
-
-                                                        {receivers.length > 2 && (
-                                                            <p className="text-xs text-center text-slate-400">
-                                                                + {receivers.length - 2} more receiver(s)
-                                                            </p>
-                                                        )}
-                                                    </div>
-                                                )}
-                                            </div>
-
-                                            {/* CARD ACTIONS */}
-                                            <div className="px-5 py-4 bg-slate-50 border-t border-slate-100 flex flex-wrap gap-3">
-                                                <button
-                                                    onClick={() => setSelectedDetails(room)}
-                                                    className="flex-1 min-w-28 bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold py-2.5 px-4 rounded-lg transition-colors"
-                                                >
-                                                    View Details
-                                                </button>
-
-                                                <button
-                                                    onClick={() => handlePrintDetails(room)}
-                                                    className="flex-1 min-w-28 bg-white border border-orange-300 hover:bg-orange-50 text-orange-700 text-sm font-semibold py-2.5 px-4 rounded-lg transition-colors"
-                                                >
-                                                    🖨 Print Details
-                                                </button>
-                                            </div>
-                                        </div>
-                                    );
-                                })}
-
-                            </div>
-                        )}
-                    </>
-                )}
-
+                                </div>
+                            )}
+                        </>
+                    )}
+                </div>
             </main>
 
             {/* ROOM DETAILS MODAL */}
             {selectedDetails && (
                 <div
-                    className="fixed inset-0 z-[100] bg-slate-950/60 flex items-center justify-center p-3 sm:p-6"
+                    className="fixed inset-0 z-[100] bg-slate-950/75 flex items-center justify-center p-3 sm:p-6 backdrop-blur-sm"
                     onClick={() => setSelectedDetails(null)}
                 >
                     <div
-                        className="bg-white w-full max-w-5xl max-h-[92vh] overflow-y-auto rounded-2xl shadow-2xl"
+                        className="room-fade-in bg-[#212b42] border border-white/10 w-full max-w-5xl max-h-[92vh] overflow-y-auto rounded-3xl shadow-2xl text-white"
                         onClick={e => e.stopPropagation()}
                     >
                         {(() => {
@@ -1238,22 +1369,22 @@ const RoomInventory = () => {
 
                             return (
                                 <>
-                                    <div className="sticky top-0 z-10 bg-white border-b border-slate-200 p-5 flex items-center justify-between gap-3">
+                                    <div className="sticky top-0 z-10 bg-[#1a2236] border-b border-white/5 p-5 flex items-center justify-between gap-3">
                                         <div>
-                                            <p className="text-xs font-bold uppercase tracking-wider text-orange-600">
+                                            <p className="text-[11px] font-bold uppercase tracking-wider text-amber-400">
                                                 Room Inventory Details
                                             </p>
-                                            <h2 className="text-xl font-bold text-blue-800 mt-1">
+                                            <h2 className="text-xl font-extrabold text-white mt-1">
                                                 {details.roomNumber || details.name}
                                             </h2>
                                         </div>
 
                                         <button
                                             onClick={() => setSelectedDetails(null)}
-                                            className="w-9 h-9 rounded-lg bg-slate-100 hover:bg-red-50 hover:text-red-600 text-slate-600 text-xl"
+                                            className="w-10 h-10 rounded-xl bg-white/5 hover:bg-rose-500/20 hover:text-rose-300 text-slate-300 flex items-center justify-center transition-all duration-200 hover:rotate-90"
                                             aria-label="Close details"
                                         >
-                                            ×
+                                            <X className="h-5 w-5" />
                                         </button>
                                     </div>
 
@@ -1276,12 +1407,12 @@ const RoomInventory = () => {
                                             ].map(([label, value]) => (
                                                 <div
                                                     key={label}
-                                                    className="bg-white border border-orange-200 border-l-4 border-l-orange-400 rounded-lg p-4"
+                                                    className="bg-[#141a2b] border border-white/5 border-l-4 border-l-amber-400 rounded-2xl p-4"
                                                 >
                                                     <p className="text-xs font-medium text-slate-400">
                                                         {label}
                                                     </p>
-                                                    <p className="text-sm font-bold text-blue-800 mt-2 break-words">
+                                                    <p className="text-sm font-bold text-white mt-2 break-words">
                                                         {value}
                                                     </p>
                                                 </div>
@@ -1291,7 +1422,7 @@ const RoomInventory = () => {
                                         {/* PRODUCT-WISE SUMMARY */}
                                         <div className="mb-6">
                                             <div className="flex items-center justify-between mb-3">
-                                                <h3 className="text-base font-bold text-blue-800">
+                                                <h3 className="text-base font-bold text-white">
                                                     Product-wise Inventory Summary
                                                 </h3>
 
@@ -1301,13 +1432,13 @@ const RoomInventory = () => {
                                             </div>
 
                                             {productSummary.length === 0 ? (
-                                                <div className="bg-slate-50 rounded-xl p-8 text-center text-sm text-slate-500">
+                                                <div className="bg-[#141a2b] rounded-2xl p-8 text-center text-sm text-slate-500">
                                                     No product information available in this room.
                                                 </div>
                                             ) : (
-                                                <div className="overflow-x-auto border border-slate-200 rounded-xl">
+                                                <div className="overflow-x-auto border border-white/5 rounded-2xl">
                                                     <table className="w-full text-sm text-left">
-                                                        <thead className="bg-blue-50 text-blue-900">
+                                                        <thead className="bg-[#1a2236] text-slate-300">
                                                             <tr>
                                                                 <th className="px-4 py-3">#</th>
                                                                 <th className="px-4 py-3">Product Name</th>
@@ -1320,36 +1451,36 @@ const RoomInventory = () => {
                                                             </tr>
                                                         </thead>
 
-                                                        <tbody className="divide-y divide-slate-100">
+                                                        <tbody className="divide-y divide-white/5 bg-[#141a2b]/60">
                                                             {productSummary.map((product, index) => (
                                                                 <tr key={`${product.name}-${product.brand}-${product.model}-${index}`}>
-                                                                    <td className="px-4 py-3">{index + 1}</td>
+                                                                    <td className="px-4 py-3 text-slate-500">{index + 1}</td>
 
-                                                                    <td className="px-4 py-3 font-semibold text-slate-800">
+                                                                    <td className="px-4 py-3 font-semibold text-white">
                                                                         {product.name}
                                                                     </td>
 
-                                                                    <td className="px-4 py-3">
+                                                                    <td className="px-4 py-3 text-slate-300">
                                                                         {product.brand || 'N/A'}
                                                                     </td>
 
-                                                                    <td className="px-4 py-3">
+                                                                    <td className="px-4 py-3 text-slate-300">
                                                                         {product.model || 'N/A'}
                                                                     </td>
 
-                                                                    <td className="px-4 py-3 text-center font-bold text-blue-800">
+                                                                    <td className="px-4 py-3 text-center font-bold text-white">
                                                                         {product.total}
                                                                     </td>
 
-                                                                    <td className="px-4 py-3 text-center font-semibold text-emerald-700">
+                                                                    <td className="px-4 py-3 text-center font-semibold text-emerald-400">
                                                                         {product.assigned}
                                                                     </td>
 
-                                                                    <td className="px-4 py-3 text-center font-semibold text-red-700">
+                                                                    <td className="px-4 py-3 text-center font-semibold text-rose-400">
                                                                         {product.damaged}
                                                                     </td>
 
-                                                                    <td className="px-4 py-3 text-center font-semibold text-orange-700">
+                                                                    <td className="px-4 py-3 text-center font-semibold text-amber-400">
                                                                         {product.repair}
                                                                     </td>
                                                                 </tr>
@@ -1362,18 +1493,18 @@ const RoomInventory = () => {
 
                                         {/* COMPLETE DEVICE INFORMATION */}
                                         <div className="mb-6">
-                                            <h3 className="text-base font-bold text-blue-800 mb-3">
+                                            <h3 className="text-base font-bold text-white mb-3">
                                                 Complete Device Information
                                             </h3>
 
                                             {assets.length === 0 ? (
-                                                <div className="bg-slate-50 rounded-xl p-8 text-center text-sm text-slate-500">
+                                                <div className="bg-[#141a2b] rounded-2xl p-8 text-center text-sm text-slate-500">
                                                     No devices found in this room.
                                                 </div>
                                             ) : (
-                                                <div className="overflow-x-auto border border-slate-200 rounded-xl">
+                                                <div className="overflow-x-auto border border-white/5 rounded-2xl">
                                                     <table className="w-full text-sm text-left">
-                                                        <thead className="bg-blue-50 text-blue-900">
+                                                        <thead className="bg-[#1a2236] text-slate-300">
                                                             <tr>
                                                                 <th className="px-4 py-3">#</th>
                                                                 <th className="px-4 py-3">Product Name</th>
@@ -1385,28 +1516,28 @@ const RoomInventory = () => {
                                                             </tr>
                                                         </thead>
 
-                                                        <tbody className="divide-y divide-slate-100">
+                                                        <tbody className="divide-y divide-white/5 bg-[#141a2b]/60">
                                                             {assets.map((asset, index) => (
                                                                 <tr key={asset._id}>
-                                                                    <td className="px-4 py-3">{index + 1}</td>
+                                                                    <td className="px-4 py-3 text-slate-500">{index + 1}</td>
 
-                                                                    <td className="px-4 py-3 font-semibold text-slate-800">
+                                                                    <td className="px-4 py-3 font-semibold text-white">
                                                                         {asset.name || asset.stockItem?.name || 'N/A'}
                                                                     </td>
 
-                                                                    <td className="px-4 py-3">
+                                                                    <td className="px-4 py-3 text-slate-300">
                                                                         {asset.brand || asset.stockItem?.brand || 'N/A'}
                                                                     </td>
 
-                                                                    <td className="px-4 py-3">
+                                                                    <td className="px-4 py-3 text-slate-300">
                                                                         {asset.model || asset.stockItem?.model || 'N/A'}
                                                                     </td>
 
-                                                                    <td className="px-4 py-3 font-semibold text-blue-700 whitespace-nowrap">
+                                                                    <td className="px-4 py-3 font-mono font-semibold text-amber-400 whitespace-nowrap">
                                                                         {asset.assetId || 'N/A'}
                                                                     </td>
 
-                                                                    <td className="px-4 py-3">
+                                                                    <td className="px-4 py-3 text-slate-300">
                                                                         {asset.serialNumber || 'N/A'}
                                                                     </td>
 
@@ -1426,7 +1557,7 @@ const RoomInventory = () => {
                                         {/* RECEIVER INFORMATION */}
                                         <div className="mb-6">
                                             <div className="flex items-center justify-between mb-3">
-                                                <h3 className="text-base font-bold text-blue-800">
+                                                <h3 className="text-base font-bold text-white">
                                                     Room Receiver Information
                                                 </h3>
 
@@ -1436,13 +1567,13 @@ const RoomInventory = () => {
                                             </div>
 
                                             {receivers.length === 0 ? (
-                                                <div className="bg-slate-50 rounded-xl p-6 text-center text-sm text-slate-500">
+                                                <div className="bg-[#141a2b] rounded-2xl p-6 text-center text-sm text-slate-500">
                                                     No receiver information available for this room.
                                                 </div>
                                             ) : (
-                                                <div className="overflow-x-auto border border-slate-200 rounded-xl">
+                                                <div className="overflow-x-auto border border-white/5 rounded-2xl">
                                                     <table className="w-full text-sm text-left">
-                                                        <thead className="bg-blue-50 text-blue-900">
+                                                        <thead className="bg-[#1a2236] text-slate-300">
                                                             <tr>
                                                                 <th className="px-4 py-3">#</th>
                                                                 <th className="px-4 py-3">Receiver Name</th>
@@ -1452,24 +1583,24 @@ const RoomInventory = () => {
                                                             </tr>
                                                         </thead>
 
-                                                        <tbody className="divide-y divide-slate-100">
+                                                        <tbody className="divide-y divide-white/5 bg-[#141a2b]/60">
                                                             {receivers.map((receiver, index) => (
                                                                 <tr key={`${receiver.employeeId || receiver.name}-${index}`}>
-                                                                    <td className="px-4 py-3">{index + 1}</td>
+                                                                    <td className="px-4 py-3 text-slate-500">{index + 1}</td>
 
-                                                                    <td className="px-4 py-3 font-semibold text-slate-800">
+                                                                    <td className="px-4 py-3 font-semibold text-white">
                                                                         {receiver.name || 'N/A'}
                                                                     </td>
 
-                                                                    <td className="px-4 py-3">
+                                                                    <td className="px-4 py-3 text-slate-300">
                                                                         {receiver.employeeId || 'N/A'}
                                                                     </td>
 
-                                                                    <td className="px-4 py-3">
+                                                                    <td className="px-4 py-3 text-slate-300">
                                                                         {receiver.designation || 'N/A'}
                                                                     </td>
 
-                                                                    <td className="px-4 py-3">
+                                                                    <td className="px-4 py-3 text-slate-300">
                                                                         {receiver.phone || 'N/A'}
                                                                     </td>
                                                                 </tr>
@@ -1483,14 +1614,15 @@ const RoomInventory = () => {
                                         <div className="flex flex-wrap justify-end gap-3">
                                             <button
                                                 onClick={() => handlePrintDetails(room)}
-                                                className="bg-orange-500 hover:bg-orange-600 text-white text-sm font-semibold px-5 py-2.5 rounded-lg"
+                                                className="inline-flex items-center gap-2 bg-amber-400 hover:bg-amber-300 text-slate-950 text-sm font-bold px-5 py-2.5 rounded-2xl transition-all duration-200 hover:-translate-y-0.5 active:scale-95"
                                             >
-                                                🖨 Print Details
+                                                <Printer className="h-4 w-4" />
+                                                Print Details
                                             </button>
 
                                             <button
                                                 onClick={() => setSelectedDetails(null)}
-                                                className="bg-slate-200 hover:bg-slate-300 text-slate-700 text-sm font-semibold px-5 py-2.5 rounded-lg"
+                                                className="bg-[#141a2b] border border-white/10 hover:bg-white/5 text-slate-300 hover:text-white text-sm font-semibold px-5 py-2.5 rounded-2xl transition-colors active:scale-95"
                                             >
                                                 Close
                                             </button>
@@ -1502,6 +1634,24 @@ const RoomInventory = () => {
                     </div>
                 </div>
             )}
+
+            {/* ANIMATIONS */}
+            <style>{`
+                @keyframes roomFadeIn {
+                    from {
+                        opacity: 0;
+                        transform: translateY(14px) scale(0.985);
+                    }
+                    to {
+                        opacity: 1;
+                        transform: translateY(0) scale(1);
+                    }
+                }
+
+                .room-fade-in {
+                    animation: roomFadeIn 0.42s cubic-bezier(0.22, 1, 0.36, 1) both;
+                }
+            `}</style>
         </div>
     );
 };

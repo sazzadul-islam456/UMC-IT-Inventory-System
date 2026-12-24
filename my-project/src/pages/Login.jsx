@@ -1,7 +1,24 @@
-
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import axios from 'axios';
 import { useNavigate } from 'react-router';
+import {
+    Building2,
+    Mail,
+    Lock,
+    Eye,
+    EyeOff,
+    AlertCircle,
+    ArrowRight,
+    Loader2,
+    ShieldCheck,
+    BarChart3,
+    MonitorCheck,
+    Boxes,
+    Clock,
+    Cpu,
+    ArrowUpRight,
+    Wifi
+} from 'lucide-react';
 import { useAuth } from '../context/AuthContext.jsx';
 
 const Login = () => {
@@ -10,13 +27,25 @@ const Login = () => {
     const [error, setError] = useState('');
     const [loading, setLoading] = useState(false);
     const [showPassword, setShowPassword] = useState(false);
+    const [capsLockOn, setCapsLockOn] = useState(false);
+    const [currentTime, setCurrentTime] = useState(new Date());
 
     const navigate = useNavigate();
     const { login } = useAuth();
 
+    useEffect(() => {
+        const timer = setInterval(() => setCurrentTime(new Date()), 1000);
+        return () => clearInterval(timer);
+    }, []);
+
+    const handleCapsLock = (e) => {
+        if (e.getModifierState) {
+            setCapsLockOn(e.getModifierState('CapsLock'));
+        }
+    };
+
     const handleSubmit = async (e) => {
         e.preventDefault();
-
         setLoading(true);
         setError('');
 
@@ -29,8 +58,6 @@ const Login = () => {
                 }
             );
 
-            console.log('Login Response:', response.data);
-
             const { token, user } = response.data;
 
             if (!token || !user) {
@@ -40,386 +67,295 @@ const Login = () => {
             if (user.role === 'admin') {
                 login(user, token);
                 navigate('/admin/dashboard');
-
             } else if (user.role === 'employee') {
                 login(user, token);
                 navigate('/employee/dashboard');
-
             } else if (user.role === 'customer') {
                 login(user, token);
                 navigate('/customer/dashboard');
-
             } else {
                 setError('Invalid user role. Please contact the administrator.');
             }
-
         } catch (error) {
-            console.error('Login Error:', error);
-
             if (error.response) {
-                setError(
-                    error.response.data?.message || 'Login failed.'
-                );
+                setError(error.response.data?.message || 'Login failed.');
             } else if (error.request) {
-                setError(
-                    'Cannot connect to server. Please check if backend is running.'
-                );
+                setError('Cannot connect to server. Please check if backend is running.');
             } else {
-                setError(
-                    error.message || 'Something went wrong.'
-                );
+                setError(error.message || 'Something went wrong.');
             }
-
         } finally {
             setLoading(false);
         }
     };
 
+    const formattedTime = currentTime.toLocaleTimeString('en-US', {
+        hour: '2-digit',
+        minute: '2-digit',
+        second: '2-digit'
+    });
+
     return (
-        <div
-            className="min-h-screen relative flex items-center justify-center bg-cover bg-center bg-no-repeat px-4 py-8 sm:py-12 overflow-hidden"
-            style={{
-                backgroundImage:
-                    "linear-gradient(120deg, rgba(7, 25, 58, 0.92), rgba(13, 55, 105, 0.76)), url('/united-medical-store.png')"
-            }}
-        >
-            {/* Background Decorations */}
-            <div className="absolute inset-0 bg-gradient-to-br from-blue-950/30 via-transparent to-orange-950/20"></div>
+        <div className="min-h-screen w-full relative bg-[#040812] text-white flex flex-col justify-between overflow-hidden">
+            {/* Ambient Background Photo + Deep Radial Overlay */}
+            <div
+                className="pointer-events-none fixed inset-0 bg-cover bg-center opacity-[0.14]"
+                style={{ backgroundImage: "url('/united-medical-store.png')" }}
+            />
+            <div className="pointer-events-none fixed inset-0 bg-[radial-gradient(circle_at_top_left,rgba(56,189,248,0.14),transparent_40%),radial-gradient(circle_at_bottom_right,rgba(249,115,22,0.16),transparent_42%)]" />
 
-            <div className="absolute -top-32 -right-32 w-96 h-96 bg-orange-500/15 rounded-full blur-3xl"></div>
-            <div className="absolute -bottom-40 -left-32 w-[500px] h-[500px] bg-blue-400/15 rounded-full blur-3xl"></div>
+            {/* Subtle Perspective Grid */}
+            <div
+                className="pointer-events-none fixed inset-0 opacity-[0.07]"
+                style={{
+                    backgroundImage:
+                        'linear-gradient(to right, rgba(255,255,255,0.5) 1px, transparent 1px), linear-gradient(to bottom, rgba(255,255,255,0.5) 1px, transparent 1px)',
+                    backgroundSize: '56px 56px'
+                }}
+            />
 
-            {/* Main Container */}
-            <div className="relative z-10 w-full max-w-7xl mx-auto grid grid-cols-1 lg:grid-cols-2 gap-10 xl:gap-20 items-center">
-
-                {/* Left Content */}
-                <div className="hidden lg:block text-white">
-
-                    {/* College Branding */}
-                    <div className="flex items-center gap-4 mb-12">
-
-                        <div className="w-16 h-16 rounded-2xl bg-white/10 backdrop-blur-xl border border-white/20 flex items-center justify-center text-3xl shadow-xl">
-                            🏥
-                        </div>
-
-                        <div>
-                            <h1 className="text-3xl font-extrabold tracking-tight">
-                                UNITED MEDICAL COLLEGE
-                            </h1>
-
-                            <p className="text-blue-200 text-sm tracking-[0.22em] mt-2">
-                                INFORMATION TECHNOLOGY DEPARTMENT
-                            </p>
-                        </div>
-
+            {/* Top Floating Navbar */}
+            <header className="relative z-10 w-full max-w-7xl mx-auto px-6 sm:px-10 pt-6 flex items-center justify-between">
+                <div className="flex items-center gap-3.5">
+                    <div className="h-11 w-11 rounded-2xl bg-gradient-to-br from-orange-400 to-orange-600 flex items-center justify-center shadow-lg shadow-orange-500/25">
+                        <Building2 className="h-5 w-5 text-white" strokeWidth={2.2} />
                     </div>
-
-                    {/* Main Heading */}
-                    <div className="max-w-xl">
-
-                        <div className="inline-flex items-center gap-3 px-4 py-2 rounded-full bg-orange-500/15 border border-orange-300/30 text-orange-200 text-xs font-bold tracking-wider mb-7">
-                            <span className="w-2 h-2 bg-orange-400 rounded-full animate-pulse"></span>
-                            IT ASSET MANAGEMENT SYSTEM
-                        </div>
-
-                        <h2 className="text-5xl xl:text-6xl font-extrabold leading-[1.15] tracking-tight mb-7">
-                            IT Inventory
-
-                            <span className="block text-orange-400">
-                                Management
-                            </span>
-
-                            <span className="block text-white">
-                                Portal
-                            </span>
-                        </h2>
-
-                        <p className="text-lg text-blue-100/90 leading-relaxed max-w-lg">
-                            Manage computers, laptops, printers, networking
-                            devices and other IT equipment efficiently.
-                            Track inventory, monitor asset allocation
-                            and manage all IT resources from one centralized platform.
+                    <div>
+                        <h1 className="text-sm sm:text-base font-extrabold tracking-wide leading-none text-white">
+                            UNITED MEDICAL COLLEGE
+                        </h1>
+                        <p className="text-[10px] tracking-[0.22em] text-slate-400 mt-1.5 uppercase">
+                            IT Asset Management
                         </p>
-
                     </div>
-
-                    {/* Features */}
-                    <div className="grid grid-cols-2 gap-4 mt-12 max-w-xl">
-
-                        <div className="group flex items-center gap-4 p-5 rounded-2xl bg-white/10 backdrop-blur-md border border-white/10 hover:bg-white/15 hover:border-orange-300/40 transition duration-300">
-                            <div className="w-12 h-12 shrink-0 rounded-xl bg-blue-500/25 flex items-center justify-center text-2xl">
-                                💻
-                            </div>
-                            <div>
-                                <h3 className="font-bold text-white">IT Assets</h3>
-                                <p className="text-xs text-blue-200 mt-1">
-                                    Device Management
-                                </p>
-                            </div>
-                        </div>
-
-                        <div className="group flex items-center gap-4 p-5 rounded-2xl bg-white/10 backdrop-blur-md border border-white/10 hover:bg-white/15 hover:border-orange-300/40 transition duration-300">
-                            <div className="w-12 h-12 shrink-0 rounded-xl bg-orange-500/20 flex items-center justify-center text-2xl">
-                                📦
-                            </div>
-                            <div>
-                                <h3 className="font-bold text-white">Stock Tracking</h3>
-                                <p className="text-xs text-blue-200 mt-1">
-                                    Inventory Control
-                                </p>
-                            </div>
-                        </div>
-
-                        <div className="group flex items-center gap-4 p-5 rounded-2xl bg-white/10 backdrop-blur-md border border-white/10 hover:bg-white/15 hover:border-orange-300/40 transition duration-300">
-                            <div className="w-12 h-12 shrink-0 rounded-xl bg-orange-500/20 flex items-center justify-center text-2xl">
-                                🖨️
-                            </div>
-                            <div>
-                                <h3 className="font-bold text-white">Equipment</h3>
-                                <p className="text-xs text-blue-200 mt-1">
-                                    Allocation Tracking
-                                </p>
-                            </div>
-                        </div>
-
-                        <div className="group flex items-center gap-4 p-5 rounded-2xl bg-white/10 backdrop-blur-md border border-white/10 hover:bg-white/15 hover:border-orange-300/40 transition duration-300">
-                            <div className="w-12 h-12 shrink-0 rounded-xl bg-blue-500/25 flex items-center justify-center text-2xl">
-                                📊
-                            </div>
-                            <div>
-                                <h3 className="font-bold text-white">Reports</h3>
-                                <p className="text-xs text-blue-200 mt-1">
-                                    Asset Overview
-                                </p>
-                            </div>
-                        </div>
-
-                    </div>
-
-                    <p className="text-blue-200/60 text-xs mt-12 tracking-widest">
-                        UNITED MEDICAL COLLEGE • IT DEPARTMENT
-                    </p>
-
                 </div>
 
-                {/* Login Card */}
-                <div className="w-full max-w-md mx-auto">
+                <div className="flex items-center gap-3">
+                    <div className="hidden sm:inline-flex items-center gap-2 rounded-full bg-white/[0.04] border border-white/10 px-3.5 py-1.5 text-xs text-slate-300 backdrop-blur-md">
+                        <Wifi className="h-3.5 w-3.5 text-emerald-400" />
+                        <span className="font-mono">{formattedTime}</span>
+                    </div>
 
-                    <div className="bg-white rounded-[28px] shadow-[0_25px_80px_rgba(0,0,0,0.3)] border border-white/70 overflow-hidden">
+                    <button
+                        type="button"
+                        onClick={() => navigate('/inventory-overview')}
+                        className="group inline-flex items-center gap-1.5 rounded-full bg-white/[0.06] hover:bg-orange-500 border border-white/15 hover:border-orange-400 px-4 py-2 text-xs font-bold text-white transition-all duration-300"
+                    >
+                        Public Report
+                        <ArrowUpRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
+                    </button>
+                </div>
+            </header>
 
-                        {/* Top Accent */}
-                        <div className="h-2 bg-gradient-to-r from-blue-700 via-blue-500 to-orange-500"></div>
+            {/* Main Content */}
+            <main className="relative z-10 w-full max-w-7xl mx-auto px-6 sm:px-10 py-10 grid grid-cols-1 lg:grid-cols-12 gap-12 items-center">
+                {/* Left Hero Column */}
+                <div className="hidden lg:block lg:col-span-7 hero-fade">
+                    <div className="inline-flex items-center gap-2.5 rounded-full bg-orange-500/10 border border-orange-400/25 px-4 py-1.5 text-[11px] font-bold tracking-[0.18em] text-orange-300 uppercase mb-7">
+                        <Cpu className="h-3.5 w-3.5 animate-pulse" />
+                        Enterprise IT Infrastructure
+                    </div>
 
-                        <div className="p-7 sm:p-10">
+                    <h2 className="text-5xl xl:text-[64px] font-black leading-[1.06] tracking-tight text-white">
+                        Every device.
+                        <span className="block bg-gradient-to-r from-orange-400 via-amber-300 to-sky-300 bg-clip-text text-transparent">
+                            One control center.
+                        </span>
+                    </h2>
 
-                            {/* Mobile Branding */}
-                            <div className="lg:hidden text-center mb-8">
+                    <p className="mt-6 text-base xl:text-lg text-slate-300/85 max-w-xl leading-relaxed">
+                        Streamline asset allocation, monitor stock availability, track repairs, and keep the entire college IT inventory synchronized in real time.
+                    </p>
 
-                                <div className="w-14 h-14 mx-auto rounded-2xl bg-blue-50 border border-blue-100 flex items-center justify-center text-3xl mb-3">
-                                    🏥
-                                </div>
+                    {/* Floating Glass Metrics */}
+                    <div className="mt-10 grid grid-cols-3 gap-4 max-w-xl">
+                        <div className="group rounded-2xl bg-white/[0.04] border border-white/10 p-5 backdrop-blur-xl hover:bg-white/[0.08] hover:border-sky-400/40 hover:-translate-y-1 transition-all duration-300">
+                            <MonitorCheck className="h-6 w-6 text-sky-400 mb-3 transition-transform group-hover:scale-110" />
+                            <p className="text-sm font-bold text-white">Assets</p>
+                            <p className="text-[11px] text-slate-400 mt-1">Department tracked</p>
+                        </div>
 
-                                <h1 className="text-xl font-extrabold text-blue-950">
-                                    UNITED MEDICAL COLLEGE
-                                </h1>
+                        <div className="group rounded-2xl bg-white/[0.04] border border-white/10 p-5 backdrop-blur-xl hover:bg-white/[0.08] hover:border-orange-400/40 hover:-translate-y-1 transition-all duration-300">
+                            <Boxes className="h-6 w-6 text-orange-400 mb-3 transition-transform group-hover:scale-110" />
+                            <p className="text-sm font-bold text-white">Stock</p>
+                            <p className="text-[11px] text-slate-400 mt-1">Live unit counts</p>
+                        </div>
 
-                                <p className="text-xs font-semibold tracking-widest text-slate-500 mt-2">
-                                    IT DEPARTMENT
+                        <div className="group rounded-2xl bg-white/[0.04] border border-white/10 p-5 backdrop-blur-xl hover:bg-white/[0.08] hover:border-emerald-400/40 hover:-translate-y-1 transition-all duration-300">
+                            <BarChart3 className="h-6 w-6 text-emerald-400 mb-3 transition-transform group-hover:scale-110" />
+                            <p className="text-sm font-bold text-white">Reports</p>
+                            <p className="text-[11px] text-slate-400 mt-1">Instant PDF export</p>
+                        </div>
+                    </div>
+                </div>
+
+                {/* Right Dark Glass Login Card with Animated Gradient Border */}
+                <div className="lg:col-span-5 w-full max-w-[440px] mx-auto hero-fade" style={{ animationDelay: '100ms' }}>
+                    <div className="rounded-[28px] p-[1.5px] bg-gradient-to-br from-orange-400/60 via-white/15 to-sky-400/50 shadow-[0_30px_100px_rgba(0,0,0,0.75)]">
+                        <div className="rounded-[27px] bg-[#0a1222]/90 backdrop-blur-2xl p-7 sm:p-9">
+                            <div className="mb-8">
+                                <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-widest text-orange-400 mb-2">
+                                    <span className="h-1.5 w-1.5 rounded-full bg-orange-400 animate-pulse" />
+                                    Secure Sign In
+                                </span>
+                                <h3 className="text-3xl font-extrabold text-white tracking-tight">
+                                    Welcome back
+                                </h3>
+                                <p className="text-sm text-slate-400 mt-2">
+                                    Access your IT inventory workspace.
                                 </p>
-
                             </div>
 
-                            {/* Logo */}
-                            <div className="text-center mb-9">
-
-                                <div className="relative w-20 h-20 mx-auto rounded-3xl bg-gradient-to-br from-blue-700 to-blue-500 flex items-center justify-center text-white text-4xl shadow-xl shadow-blue-200/80">
-                                    💻
-
-                                    <div className="absolute -bottom-2 -right-2 w-8 h-8 rounded-full bg-orange-500 border-4 border-white flex items-center justify-center text-white text-sm font-bold">
-                                        ✓
-                                    </div>
-                                </div>
-
-                                <h2 className="text-3xl font-extrabold text-slate-900 mt-7">
-                                    Welcome <span className="text-blue-600">Back!</span>
-                                </h2>
-
-                                <p className="text-slate-500 text-sm mt-2">
-                                    Sign in to access the IT Inventory System
-                                </p>
-
-                            </div>
-
-                            {/* Login Form */}
-                            <form className="space-y-5" onSubmit={handleSubmit}>
-
+                            <form onSubmit={handleSubmit} className="space-y-5">
                                 {/* Email */}
                                 <div>
-
                                     <label
                                         htmlFor="email"
-                                        className="block text-sm font-bold text-slate-700 mb-2"
+                                        className="block text-xs font-bold uppercase tracking-wider text-slate-300 mb-2"
                                     >
                                         Email Address
                                     </label>
-
-                                    <div className="relative">
-
-                                        <div className="absolute left-4 top-1/2 -translate-y-1/2 text-blue-500 text-lg">
-                                            ✉
-                                        </div>
-
+                                    <div className="group relative">
+                                        <Mail className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 h-4.5 w-4.5 text-slate-500 group-focus-within:text-orange-400 transition-colors" />
                                         <input
                                             type="email"
                                             id="email"
                                             name="email"
                                             value={email}
                                             onChange={(e) => setEmail(e.target.value)}
-                                            placeholder="Enter your email"
+                                            placeholder="name@umc.edu.bd"
                                             required
-                                            className="w-full pl-12 pr-4 py-4 bg-slate-50 border border-slate-200 rounded-xl text-slate-800 placeholder:text-slate-400 outline-none focus:bg-white focus:border-blue-500 focus:ring-4 focus:ring-blue-100 transition duration-200"
+                                            className="w-full pl-11 pr-4 py-3.5 rounded-xl bg-white/[0.04] border border-white/10 text-sm text-white placeholder:text-slate-500 outline-none focus:bg-white/[0.07] focus:border-orange-400/70 focus:ring-4 focus:ring-orange-500/15 transition-all"
                                         />
-
                                     </div>
-
                                 </div>
 
                                 {/* Password */}
                                 <div>
-
-                                    <label
-                                        htmlFor="password"
-                                        className="block text-sm font-bold text-slate-700 mb-2"
-                                    >
-                                        Password
-                                    </label>
-
-                                    <div className="relative">
-
-                                        <div className="absolute left-4 top-1/2 -translate-y-1/2 text-blue-500 text-lg">
-                                            🔒
-                                        </div>
-
+                                    <div className="flex items-center justify-between mb-2">
+                                        <label
+                                            htmlFor="password"
+                                            className="block text-xs font-bold uppercase tracking-wider text-slate-300"
+                                        >
+                                            Password
+                                        </label>
+                                        {capsLockOn && (
+                                            <span className="text-[10px] font-bold text-orange-300 bg-orange-500/15 border border-orange-400/30 px-2 py-0.5 rounded-md">
+                                                CAPS ON
+                                            </span>
+                                        )}
+                                    </div>
+                                    <div className="group relative">
+                                        <Lock className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 h-4.5 w-4.5 text-slate-500 group-focus-within:text-orange-400 transition-colors" />
                                         <input
                                             type={showPassword ? 'text' : 'password'}
                                             id="password"
                                             name="password"
                                             value={password}
                                             onChange={(e) => setPassword(e.target.value)}
-                                            placeholder="Enter your password"
+                                            onKeyUp={handleCapsLock}
+                                            onKeyDown={handleCapsLock}
+                                            placeholder="••••••••"
                                             required
-                                            className="w-full pl-12 pr-20 py-4 bg-slate-50 border border-slate-200 rounded-xl text-slate-800 placeholder:text-slate-400 outline-none focus:bg-white focus:border-blue-500 focus:ring-4 focus:ring-blue-100 transition duration-200"
+                                            className="w-full pl-11 pr-12 py-3.5 rounded-xl bg-white/[0.04] border border-white/10 text-sm text-white placeholder:text-slate-500 outline-none focus:bg-white/[0.07] focus:border-orange-400/70 focus:ring-4 focus:ring-orange-500/15 transition-all"
                                         />
-
                                         <button
                                             type="button"
                                             onClick={() => setShowPassword(!showPassword)}
-                                            className="absolute right-4 top-1/2 -translate-y-1/2 text-sm font-bold text-blue-600 hover:text-orange-500 transition"
+                                            aria-label={showPassword ? 'Hide password' : 'Show password'}
+                                            className="absolute right-3.5 top-1/2 -translate-y-1/2 p-1 text-slate-400 hover:text-orange-400 transition-colors"
                                         >
-                                            {showPassword ? 'Hide' : 'Show'}
+                                            {showPassword ? <EyeOff className="h-4.5 w-4.5" /> : <Eye className="h-4.5 w-4.5" />}
                                         </button>
-
                                     </div>
-
                                 </div>
 
-                                {/* Error Message */}
+                                {/* Error */}
                                 {error && (
-                                    <div className="flex items-start gap-3 bg-red-50 border border-red-200 text-red-600 text-sm px-4 py-3 rounded-xl">
-                                        <span className="font-bold text-base">!</span>
+                                    <div className="flex items-start gap-2.5 rounded-xl bg-red-500/10 border border-red-400/30 px-4 py-3 text-sm text-red-300">
+                                        <AlertCircle className="h-5 w-5 shrink-0 text-red-400 mt-0.5" />
                                         <span>{error}</span>
                                     </div>
                                 )}
 
-                                {/* Remember Me */}
-                                <div className="flex items-center justify-between text-sm">
-
-                                    <label className="flex items-center gap-2 text-slate-600 cursor-pointer">
-
+                                {/* Remember & Forgot */}
+                                <div className="flex items-center justify-between text-xs pt-0.5">
+                                    <label className="flex items-center gap-2 text-slate-400 cursor-pointer hover:text-slate-200 transition-colors">
                                         <input
                                             type="checkbox"
                                             name="remember"
-                                            className="w-4 h-4 accent-blue-600 rounded cursor-pointer"
+                                            className="h-4 w-4 rounded accent-orange-500 cursor-pointer"
                                         />
-
                                         Remember me
-
                                     </label>
-
                                     <button
                                         type="button"
-                                        className="text-blue-600 font-semibold hover:text-orange-500 transition"
+                                        className="font-bold text-orange-400 hover:text-orange-300 transition-colors"
                                     >
-                                        Forgot Password?
+                                        Forgot password?
                                     </button>
-
                                 </div>
 
-                                {/* Sign In */}
+                                {/* Sign In Button */}
                                 <button
                                     type="submit"
                                     disabled={loading}
-                                    className="group relative w-full py-4 rounded-xl bg-gradient-to-r from-blue-700 to-blue-600 hover:from-blue-800 hover:to-blue-700 text-white font-bold shadow-lg shadow-blue-200 hover:shadow-xl transition duration-300 active:scale-[0.98] disabled:opacity-60 disabled:cursor-not-allowed overflow-hidden"
+                                    className="group relative w-full py-3.5 rounded-xl bg-gradient-to-r from-orange-500 via-amber-500 to-orange-500 bg-[length:200%_auto] hover:bg-right text-slate-950 font-extrabold text-sm shadow-lg shadow-orange-500/25 hover:shadow-orange-500/40 transition-all duration-300 active:scale-[0.98] disabled:opacity-60 disabled:cursor-not-allowed flex items-center justify-center gap-2"
                                 >
-                                    <span className="relative z-10 flex items-center justify-center gap-2">
-                                        {loading ? (
-                                            <>
-                                                <span className="w-5 h-5 border-2 border-white/40 border-t-white rounded-full animate-spin"></span>
-                                                Signing In...
-                                            </>
-                                        ) : (
-                                            <>
-                                                Sign In
-                                                <span className="text-orange-300 group-hover:translate-x-1 transition-transform">
-                                                    →
-                                                </span>
-                                            </>
-                                        )}
-                                    </span>
+                                    {loading ? (
+                                        <>
+                                            <Loader2 className="h-4.5 w-4.5 animate-spin" />
+                                            Authenticating...
+                                        </>
+                                    ) : (
+                                        <>
+                                            Sign In to Portal
+                                            <ArrowRight className="h-4.5 w-4.5 transition-transform duration-200 group-hover:translate-x-1" />
+                                        </>
+                                    )}
                                 </button>
-
                             </form>
 
-
-{/* PUBLIC INVENTORY OVERVIEW BUTTON */}
-<button
-    type="button"
-    onClick={() => navigate('/inventory-overview')}
-    className="w-full mt-5 py-3.5 rounded-xl border-2 border-blue-200 bg-blue-50 text-blue-800 font-bold hover:bg-blue-100 hover:border-blue-400 transition duration-300"
->
-    View Inventory Overview →
-</button>
-
-
-                            {/* Security Footer */}
-                            <div className="mt-9 pt-6 border-t border-slate-100">
-
-                                <div className="flex items-center justify-center gap-2 text-slate-500 text-sm">
-                                    <span className="w-2 h-2 rounded-full bg-green-500"></span>
-                                    Secure IT Department Access
-                                </div>
-
-                                <p className="text-center text-xs text-slate-400 mt-4">
-                                    United Medical College
-                                </p>
-
-                                <p className="text-center text-xs text-slate-400 mt-1">
-                                    © 2026 All Rights Reserved
-                                </p>
-
-                            </div>
-
+                            {/* Secondary Action */}
+                            <button
+                                type="button"
+                                onClick={() => navigate('/inventory-overview')}
+                                className="group mt-5 w-full py-3 rounded-xl bg-white/[0.04] hover:bg-white/[0.09] border border-white/10 text-sm font-semibold text-slate-200 transition-all flex items-center justify-center gap-2"
+                            >
+                                <BarChart3 className="h-4 w-4 text-sky-400" />
+                                View Public Inventory
+                                <ArrowRight className="h-4 w-4 text-slate-400 transition-transform group-hover:translate-x-1" />
+                            </button>
                         </div>
-
                     </div>
-
-                    <p className="text-center text-white/60 text-xs mt-6 tracking-wide">
-                        UNITED MEDICAL COLLEGE • IT INVENTORY PORTAL
-                    </p>
-
                 </div>
+            </main>
 
-            </div>
+            {/* Footer */}
+            <footer className="relative z-10 w-full max-w-7xl mx-auto px-6 sm:px-10 pb-6 flex flex-col sm:flex-row items-center justify-between gap-2 text-[11px] text-slate-500">
+                <span className="inline-flex items-center gap-1.5 text-slate-400">
+                    <ShieldCheck className="h-4 w-4 text-emerald-400" />
+                    End-to-End Protected Portal
+                </span>
+                <span>© 2026 United Medical College • IT Department</span>
+            </footer>
+
+            {/* Animation */}
+            <style>{`
+                @keyframes heroFade {
+                    from {
+                        opacity: 0;
+                        transform: translateY(18px);
+                    }
+                    to {
+                        opacity: 1;
+                        transform: translateY(0);
+                    }
+                }
+                .hero-fade {
+                    animation: heroFade 0.6s cubic-bezier(0.22, 1, 0.36, 1) both;
+                }
+            `}</style>
         </div>
     );
 };

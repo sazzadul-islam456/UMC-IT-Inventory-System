@@ -1,11 +1,137 @@
-
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, useRef } from 'react';
+import {
+    RefreshCw,
+    AlertTriangle,
+    Box,
+    Wrench,
+    ClipboardList,
+    FolderOpen,
+    CheckCircle2,
+    XCircle,
+    Search,
+    X,
+    Check,
+    AlertCircle
+} from 'lucide-react';
 import AdminSidebar from '../../components/AdminSidebar.jsx';
 import API_BASE_URL from '../../api.js';
 
-
-
 const API_URL = `${API_BASE_URL}/assets`;
+
+// SCROLL REVEAL HOOK
+const useInView = (options = { threshold: 0.12, rootMargin: '0px 0px -30px 0px' }) => {
+    const ref = useRef(null);
+    const [isInView, setIsInView] = useState(false);
+
+    useEffect(() => {
+        const element = ref.current;
+        if (!element) return;
+
+        const observer = new IntersectionObserver(([entry]) => {
+            if (entry.isIntersecting) {
+                setIsInView(true);
+                observer.unobserve(element);
+            }
+        }, options);
+
+        observer.observe(element);
+        return () => observer.disconnect();
+    }, []);
+
+    return [ref, isInView];
+};
+
+// SCROLL REVEAL WRAPPER
+const ScrollReveal = ({ children, delay = 0, className = '', direction = 'up' }) => {
+    const [ref, isInView] = useInView();
+
+    const directionClasses = {
+        up: 'translate-y-6',
+        down: '-translate-y-6',
+        left: 'translate-x-6',
+        right: '-translate-x-6',
+        zoom: 'scale-95'
+    };
+
+    return (
+        <div
+            ref={ref}
+            className={`transition-all duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+                isInView
+                    ? 'opacity-100 translate-y-0 translate-x-0 scale-100'
+                    : `opacity-0 ${directionClasses[direction] || 'translate-y-6'}`
+            } ${className}`}
+            style={{ transitionDelay: `${delay}ms` }}
+        >
+            {children}
+        </div>
+    );
+};
+
+// SMOOTH ANIMATED NUMBER COUNTER
+const AnimatedNumber = ({ value, trigger = true }) => {
+    const target = Number(value) || 0;
+    const [display, setDisplay] = useState(0);
+
+    useEffect(() => {
+        if (!trigger) return;
+        if (target === 0) {
+            setDisplay(0);
+            return;
+        }
+        const duration = 800;
+        const startTime = performance.now();
+
+        const animate = (now) => {
+            const progress = Math.min((now - startTime) / duration, 1);
+            const eased = 1 - Math.pow(1 - progress, 4);
+            setDisplay(Math.round(target * eased));
+            if (progress < 1) {
+                requestAnimationFrame(animate);
+            }
+        };
+
+        const frameId = requestAnimationFrame(animate);
+        return () => cancelAnimationFrame(frameId);
+    }, [target, trigger]);
+
+    return <>{display.toLocaleString()}</>;
+};
+
+// DARK BENTO STAT CARD
+const StatCard = ({ title, value, subtitle, icon: Icon, iconBg, iconColor, valueColor, accent, delay = 0 }) => {
+    const [ref, isInView] = useInView({ threshold: 0.1 });
+
+    return (
+        <div
+            ref={ref}
+            className={`group relative overflow-hidden rounded-3xl border border-white/5 bg-[#212b42] p-5 transition-all duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] hover:-translate-y-1 hover:border-white/15 hover:bg-[#26324d] ${
+                isInView
+                    ? 'opacity-100 translate-y-0 scale-100'
+                    : 'opacity-0 translate-y-6 scale-[0.97]'
+            }`}
+            style={{ transitionDelay: `${delay}ms` }}
+        >
+            <div className={`absolute left-0 top-0 h-1 w-full ${accent || 'bg-amber-400'} opacity-80`} />
+
+            <div className="relative z-10 flex items-start justify-between">
+                <div>
+                    <p className="text-sm font-medium text-slate-400">{title}</p>
+                    <h2 className={`mt-2 text-3xl font-extrabold ${valueColor}`}>
+                        <AnimatedNumber value={value} trigger={isInView} />
+                    </h2>
+                    <p className="mt-1.5 text-xs text-slate-500">{subtitle}</p>
+                </div>
+
+                <div
+                    className={`flex h-11 w-11 items-center justify-center rounded-2xl ${iconBg} ${iconColor} transition-all duration-300 group-hover:scale-110 group-hover:rotate-6`}
+                >
+                    <Icon className="h-5 w-5" />
+                </div>
+            </div>
+        </div>
+    );
+};
 
 // DAMAGE & REPAIR MANAGEMENT - Search: DAMAGE REPAIR MANAGEMENT
 
@@ -231,23 +357,23 @@ const DamageRepairManagement = () => {
         });
     };
 
-    // STATUS BADGE
+    // STATUS BADGE (DARK THEME)
     const getStatusBadge = (status) => {
         const styles = {
-            Assigned: 'bg-blue-50 text-blue-700 border-blue-200',
-            Available: 'bg-emerald-50 text-emerald-700 border-emerald-200',
-            Damaged: 'bg-red-50 text-red-700 border-red-200',
-            'Under Repair': 'bg-amber-50 text-amber-700 border-amber-200',
-            'In Progress': 'bg-amber-50 text-amber-700 border-amber-200',
-            Successful: 'bg-emerald-50 text-emerald-700 border-emerald-200',
-            Unsuccessful: 'bg-red-50 text-red-700 border-red-200',
-            Returned: 'bg-slate-100 text-slate-700 border-slate-200'
+            Assigned: 'bg-blue-500/15 text-blue-300 border-blue-400/25',
+            Available: 'bg-emerald-500/15 text-emerald-300 border-emerald-400/25',
+            Damaged: 'bg-rose-500/15 text-rose-300 border-rose-400/25',
+            'Under Repair': 'bg-amber-500/15 text-amber-300 border-amber-400/25',
+            'In Progress': 'bg-amber-500/15 text-amber-300 border-amber-400/25',
+            Successful: 'bg-emerald-500/15 text-emerald-300 border-emerald-400/25',
+            Unsuccessful: 'bg-rose-500/15 text-rose-300 border-rose-400/25',
+            Returned: 'bg-violet-500/15 text-violet-300 border-violet-400/25'
         };
 
         return (
             <span
                 className={`inline-flex items-center rounded-full border px-3 py-1 text-xs font-semibold ${
-                    styles[status] || 'bg-slate-100 text-slate-600 border-slate-200'
+                    styles[status] || 'border-white/10 bg-white/10 text-slate-300'
                 }`}
             >
                 <span className="mr-1.5 h-1.5 w-1.5 rounded-full bg-current" />
@@ -260,32 +386,32 @@ const DamageRepairManagement = () => {
     const tabs = [
         {
             name: 'Damaged Devices',
-            icon: '⚠',
-            color: 'text-red-600',
+            icon: AlertTriangle,
+            color: 'text-rose-400',
             count: assets.filter((asset) => asset.status === 'Damaged').length
         },
         {
             name: 'Assigned Devices',
-            icon: '▣',
-            color: 'text-blue-600',
+            icon: Box,
+            color: 'text-blue-400',
             count: assets.filter((asset) => asset.status === 'Assigned').length
         },
         {
             name: 'Repair In Progress',
-            icon: '🔧',
-            color: 'text-amber-600',
+            icon: Wrench,
+            color: 'text-amber-400',
             count: assets.filter((asset) => asset.status === 'Under Repair').length
         },
         {
             name: 'Repair History',
-            icon: '📋',
-            color: 'text-emerald-600',
+            icon: ClipboardList,
+            color: 'text-emerald-400',
             count: repairs.length
         },
         {
             name: 'Damage History',
-            icon: '📁',
-            color: 'text-slate-600',
+            icon: FolderOpen,
+            color: 'text-slate-400',
             count: damageHistory.length
         }
     ];
@@ -594,7 +720,7 @@ const DamageRepairManagement = () => {
             <button
                 type="button"
                 onClick={() => openDetails(asset)}
-                className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 transition hover:border-blue-300 hover:bg-blue-50 hover:text-blue-700"
+                className="rounded-xl border border-white/10 bg-[#141a2b] px-3 py-2 text-xs font-semibold text-slate-200 transition-all duration-200 hover:-translate-y-0.5 hover:border-amber-400/50 hover:bg-amber-400/10 hover:text-amber-300 active:scale-95"
             >
                 View Details
             </button>
@@ -604,7 +730,7 @@ const DamageRepairManagement = () => {
                     <button
                         type="button"
                         onClick={() => openDamageModal(asset)}
-                        className="rounded-lg bg-red-50 px-3 py-2 text-xs font-semibold text-red-700 transition hover:bg-red-100"
+                        className="rounded-xl border border-rose-400/20 bg-rose-500/15 px-3 py-2 text-xs font-semibold text-rose-300 transition-all duration-200 hover:-translate-y-0.5 hover:bg-rose-500/25 active:scale-95"
                     >
                         Mark Damaged
                     </button>
@@ -612,7 +738,7 @@ const DamageRepairManagement = () => {
                     <button
                         type="button"
                         onClick={() => openRepairModal(asset)}
-                        className="rounded-lg bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-700 transition hover:bg-amber-100"
+                        className="rounded-xl border border-amber-400/20 bg-amber-500/15 px-3 py-2 text-xs font-semibold text-amber-300 transition-all duration-200 hover:-translate-y-0.5 hover:bg-amber-500/25 active:scale-95"
                     >
                         Send to Repair
                     </button>
@@ -623,7 +749,7 @@ const DamageRepairManagement = () => {
                 <button
                     type="button"
                     onClick={() => openRepairModal(asset)}
-                    className="rounded-lg bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-700 transition hover:bg-amber-100"
+                    className="rounded-xl border border-amber-400/20 bg-amber-500/15 px-3 py-2 text-xs font-semibold text-amber-300 transition-all duration-200 hover:-translate-y-0.5 hover:bg-amber-500/25 active:scale-95"
                 >
                     Send to Repair
                 </button>
@@ -633,7 +759,7 @@ const DamageRepairManagement = () => {
                 <button
                     type="button"
                     onClick={() => openCompleteRepairModal(asset)}
-                    className="rounded-lg bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-700 transition hover:bg-emerald-100"
+                    className="rounded-xl border border-emerald-400/20 bg-emerald-500/15 px-3 py-2 text-xs font-semibold text-emerald-300 transition-all duration-200 hover:-translate-y-0.5 hover:bg-emerald-500/25 active:scale-95"
                 >
                     Complete Repair
                 </button>
@@ -646,7 +772,7 @@ const DamageRepairManagement = () => {
         <div className="overflow-x-auto">
             <table className="w-full min-w-[950px] text-left">
                 <thead>
-                    <tr className="border-b border-slate-200 bg-slate-50 text-[11px] uppercase tracking-wider text-slate-500">
+                    <tr className="border-b border-white/5 bg-[#1a2236] text-[11px] uppercase tracking-wider text-slate-400">
                         <th className="px-5 py-4 font-bold">Product</th>
                         <th className="px-5 py-4 font-bold">Asset ID</th>
                         <th className="px-5 py-4 font-bold">Serial / Unit Code</th>
@@ -657,41 +783,42 @@ const DamageRepairManagement = () => {
                     </tr>
                 </thead>
 
-                <tbody className="divide-y divide-slate-100">
-                    {filteredData.map((asset) => (
+                <tbody className="divide-y divide-white/5">
+                    {filteredData.map((asset, index) => (
                         <tr
                             key={asset._id}
-                            className="transition hover:bg-blue-50/30"
+                            className="dr-fade-in transition hover:bg-white/5"
+                            style={{ animationDelay: `${Math.min(index * 40, 350)}ms` }}
                         >
                             <td className="px-5 py-4">
-                                <p className="font-semibold text-slate-800">
+                                <p className="font-semibold text-white">
                                     {getProductName(asset)}
                                 </p>
-                                <p className="mt-1 text-[11px] text-slate-400">
+                                <p className="mt-1 text-[11px] text-slate-500">
                                     Device information
                                 </p>
                             </td>
 
                             <td className="px-5 py-4">
-                                <span className="font-mono text-xs font-semibold text-blue-700">
+                                <span className="font-mono text-xs font-semibold text-amber-400">
                                     {getAssetId(asset)}
                                 </span>
                             </td>
 
                             <td className="px-5 py-4">
-                                <p className="text-xs font-medium text-slate-700">
+                                <p className="text-xs font-medium text-slate-200">
                                     {getSerialNumber(asset)}
                                 </p>
-                                <p className="mt-1 font-mono text-[10px] text-slate-400">
+                                <p className="mt-1 font-mono text-[10px] text-slate-500">
                                     {getUnitCode(asset)}
                                 </p>
                             </td>
 
-                            <td className="px-5 py-4 text-sm text-slate-600">
+                            <td className="px-5 py-4 text-sm text-slate-300">
                                 {getDepartment(asset)}
                             </td>
 
-                            <td className="px-5 py-4 text-sm text-slate-600">
+                            <td className="px-5 py-4 text-sm text-slate-300">
                                 {getRoom(asset)}
                             </td>
 
@@ -708,11 +835,11 @@ const DamageRepairManagement = () => {
             </table>
 
             {filteredData.length === 0 && (
-                <div className="px-6 py-16 text-center">
-                    <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-2xl bg-slate-100 text-3xl">
-                        📂
+                <div className="group dr-fade-in px-6 py-16 text-center">
+                    <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-2xl bg-[#141a2b] text-slate-500 transition-all duration-300 group-hover:scale-110 group-hover:rotate-6">
+                        <FolderOpen className="h-8 w-8" />
                     </div>
-                    <h3 className="font-bold text-slate-700">
+                    <h3 className="font-bold text-slate-200">
                         No Records Found
                     </h3>
                     <p className="mt-2 text-sm text-slate-500">
@@ -730,7 +857,7 @@ const DamageRepairManagement = () => {
         <div className="overflow-x-auto">
             <table className="w-full min-w-[900px] text-left">
                 <thead>
-                    <tr className="border-b border-slate-200 bg-slate-50 text-[11px] uppercase tracking-wider text-slate-500">
+                    <tr className="border-b border-white/5 bg-[#1a2236] text-[11px] uppercase tracking-wider text-slate-400">
                         <th className="px-5 py-4 font-bold">Product / Asset</th>
                         <th className="px-5 py-4 font-bold">
                             {activeTab === 'Repair History'
@@ -743,8 +870,8 @@ const DamageRepairManagement = () => {
                     </tr>
                 </thead>
 
-                <tbody className="divide-y divide-slate-100">
-                    {filteredData.map((item) => {
+                <tbody className="divide-y divide-white/5">
+                    {filteredData.map((item, index) => {
                         const asset =
                             typeof item.asset === 'object'
                                 ? item.asset
@@ -758,31 +885,32 @@ const DamageRepairManagement = () => {
                         return (
                             <tr
                                 key={item._id}
-                                className="transition hover:bg-blue-50/30"
+                                className="dr-fade-in transition hover:bg-white/5"
+                                style={{ animationDelay: `${Math.min(index * 40, 350)}ms` }}
                             >
                                 <td className="px-5 py-4">
-                                    <p className="font-semibold text-slate-800">
+                                    <p className="font-semibold text-white">
                                         {getProductName(asset)}
                                     </p>
-                                    <p className="mt-1 font-mono text-xs text-blue-700">
+                                    <p className="mt-1 font-mono text-xs text-amber-400">
                                         {getAssetId(asset)}
                                     </p>
                                 </td>
 
-                                <td className="px-5 py-4 text-xs font-semibold text-slate-600">
+                                <td className="px-5 py-4 text-xs font-semibold text-slate-300">
                                     {activeTab === 'Repair History'
                                         ? item.repairNumber
                                         : item.source}
                                 </td>
 
-                                <td className="max-w-xs px-5 py-4 text-xs leading-5 text-slate-600">
+                                <td className="max-w-xs px-5 py-4 text-xs leading-5 text-slate-300">
                                     {item.issueDescription ||
                                         item.damageDescription ||
                                         item.resultNotes ||
                                         'N/A'}
                                 </td>
 
-                                <td className="px-5 py-4 text-xs text-slate-600">
+                                <td className="px-5 py-4 text-xs text-slate-400">
                                     {formatDate(
                                         activeTab === 'Repair History'
                                             ? item.sentForRepairAt
@@ -800,11 +928,11 @@ const DamageRepairManagement = () => {
             </table>
 
             {filteredData.length === 0 && (
-                <div className="px-6 py-16 text-center">
-                    <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-2xl bg-slate-100 text-3xl">
-                        📋
+                <div className="group dr-fade-in px-6 py-16 text-center">
+                    <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-2xl bg-[#141a2b] text-slate-500 transition-all duration-300 group-hover:scale-110 group-hover:rotate-6">
+                        <ClipboardList className="h-8 w-8" />
                     </div>
-                    <h3 className="font-bold text-slate-700">
+                    <h3 className="font-bold text-slate-200">
                         No History Found
                     </h3>
                     <p className="mt-2 text-sm text-slate-500">
@@ -818,24 +946,30 @@ const DamageRepairManagement = () => {
     );
 
     return (
-        <div className="min-h-screen bg-slate-100">
+        <div className="min-h-screen bg-[#141a2b] text-white">
             <AdminSidebar />
 
             <main className="min-h-screen lg:ml-64">
-                <div className="p-4 pt-20 sm:p-6 lg:p-8 lg:pt-8">
+                <div className="mx-auto max-w-[1600px] p-4 pt-20 sm:p-6 lg:p-8 lg:pt-8">
 
                     {/* PAGE HEADER */}
-                    <div className="mb-7 flex flex-col justify-between gap-4 md:flex-row md:items-center">
+                    <ScrollReveal className="mb-7 flex flex-col justify-between gap-4 md:flex-row md:items-center">
                         <div>
-                            <p className="mb-2 text-[11px] font-bold uppercase tracking-[0.2em] text-blue-600">
-                                UMC IT INVENTORY SYSTEM
-                            </p>
+                            <div className="mb-2 flex items-center gap-2">
+                                <span className="relative flex h-2.5 w-2.5">
+                                    <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-amber-400 opacity-75"></span>
+                                    <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-amber-400"></span>
+                                </span>
+                                <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-amber-400">
+                                    UMC IT INVENTORY SYSTEM
+                                </p>
+                            </div>
 
-                            <h1 className="text-2xl font-bold tracking-tight text-slate-800 sm:text-3xl">
+                            <h1 className="text-2xl font-extrabold tracking-tight text-white sm:text-3xl">
                                 Damage & Repair Management
                             </h1>
 
-                            <p className="mt-2 text-sm text-slate-500">
+                            <p className="mt-2 text-sm text-slate-400">
                                 Monitor damaged devices, manage repairs and review service history.
                             </p>
                         </div>
@@ -844,19 +978,25 @@ const DamageRepairManagement = () => {
                             type="button"
                             onClick={fetchAllData}
                             disabled={loading}
-                            className="flex items-center justify-center gap-2 rounded-xl bg-[#101d36] px-5 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-blue-900 disabled:cursor-not-allowed disabled:opacity-50"
+                            className="group flex items-center justify-center gap-2 rounded-2xl border border-white/10 bg-[#212b42] px-5 py-3 text-sm font-bold text-slate-200 transition-all duration-300 hover:-translate-y-0.5 hover:border-amber-400 hover:bg-amber-400 hover:text-slate-950 active:translate-y-0 disabled:cursor-not-allowed disabled:opacity-50"
                         >
-                            <span className="text-lg">↻</span>
+                            <RefreshCw
+                                className={`h-4 w-4 ${
+                                    loading
+                                        ? 'animate-spin'
+                                        : 'transition-transform duration-500 group-hover:rotate-180'
+                                }`}
+                            />
                             Refresh Data
                         </button>
-                    </div>
+                    </ScrollReveal>
 
                     {/* SUCCESS MESSAGE */}
                     {successMessage && (
-                        <div className="mb-5 flex items-center justify-between rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-700">
+                        <div className="group dr-fade-in mb-5 flex items-center justify-between rounded-2xl border border-emerald-400/30 bg-emerald-500/10 px-4 py-3 text-sm text-emerald-300">
                             <div className="flex items-center gap-2">
-                                <span className="flex h-6 w-6 items-center justify-center rounded-full bg-emerald-100 font-bold">
-                                    ✓
+                                <span className="flex h-6 w-6 items-center justify-center rounded-full bg-emerald-500/20 transition-transform duration-300 group-hover:scale-110 group-hover:rotate-6">
+                                    <Check className="h-3.5 w-3.5" />
                                 </span>
                                 <span>{successMessage}</span>
                             </div>
@@ -864,19 +1004,19 @@ const DamageRepairManagement = () => {
                             <button
                                 type="button"
                                 onClick={() => setSuccessMessage('')}
-                                className="rounded-lg px-2 py-1 font-bold hover:bg-emerald-100"
+                                className="rounded-lg p-1 transition-transform duration-200 hover:scale-110 hover:rotate-90 hover:bg-emerald-500/20"
                             >
-                                ✕
+                                <X className="h-4 w-4" />
                             </button>
                         </div>
                     )}
 
                     {/* ERROR MESSAGE */}
                     {error && (
-                        <div className="mb-5 flex items-center justify-between rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+                        <div className="group dr-fade-in mb-5 flex items-center justify-between rounded-2xl border border-rose-400/30 bg-rose-500/10 px-4 py-3 text-sm text-rose-300">
                             <div className="flex items-center gap-2">
-                                <span className="flex h-6 w-6 items-center justify-center rounded-full bg-red-100 font-bold">
-                                    !
+                                <span className="flex h-6 w-6 items-center justify-center rounded-full bg-rose-500/20 transition-transform duration-300 group-hover:scale-110 group-hover:rotate-6">
+                                    <AlertCircle className="h-3.5 w-3.5" />
                                 </span>
                                 <span>{error}</span>
                             </div>
@@ -884,194 +1024,162 @@ const DamageRepairManagement = () => {
                             <button
                                 type="button"
                                 onClick={() => setError('')}
-                                className="rounded-lg px-2 py-1 font-bold hover:bg-red-100"
+                                className="rounded-lg p-1 transition-transform duration-200 hover:scale-110 hover:rotate-90 hover:bg-rose-500/20"
                             >
-                                ✕
+                                <X className="h-4 w-4" />
                             </button>
                         </div>
                     )}
 
                     {/* STATISTICS */}
-                    <div className="mb-7 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-
-                        {/* TOTAL DAMAGED */}
-                        <div className="rounded-2xl border border-red-100 bg-white p-5 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md">
-                            <div className="flex items-center justify-between">
-                                <div>
-                                    <p className="text-sm font-medium text-slate-500">
-                                        Total Damaged
-                                    </p>
-                                    <h2 className="mt-2 text-3xl font-bold text-red-600">
-                                        {totalDamaged}
-                                    </h2>
-                                    <p className="mt-1 text-xs text-slate-400">
-                                        Devices requiring attention
-                                    </p>
-                                </div>
-
-                                <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-red-50 text-2xl">
-                                    ⚠
-                                </div>
-                            </div>
-                        </div>
-
-                        {/* UNDER REPAIR */}
-                        <div className="rounded-2xl border border-amber-100 bg-white p-5 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md">
-                            <div className="flex items-center justify-between">
-                                <div>
-                                    <p className="text-sm font-medium text-slate-500">
-                                        Under Repair
-                                    </p>
-                                    <h2 className="mt-2 text-3xl font-bold text-amber-600">
-                                        {totalUnderRepair}
-                                    </h2>
-                                    <p className="mt-1 text-xs text-slate-400">
-                                        Currently being repaired
-                                    </p>
-                                </div>
-
-                                <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-amber-50 text-2xl">
-                                    🔧
-                                </div>
-                            </div>
-                        </div>
-
-                        {/* SUCCESSFUL REPAIR */}
-                        <div className="rounded-2xl border border-emerald-100 bg-white p-5 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md">
-                            <div className="flex items-center justify-between">
-                                <div>
-                                    <p className="text-sm font-medium text-slate-500">
-                                        Successful Repair
-                                    </p>
-                                    <h2 className="mt-2 text-3xl font-bold text-emerald-600">
-                                        {totalSuccessful}
-                                    </h2>
-                                    <p className="mt-1 text-xs text-slate-400">
-                                        Repairs completed successfully
-                                    </p>
-                                </div>
-
-                                <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-emerald-50 text-2xl">
-                                    ✓
-                                </div>
-                            </div>
-                        </div>
-
-                        {/* UNSUCCESSFUL REPAIR */}
-                        <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md">
-                            <div className="flex items-center justify-between">
-                                <div>
-                                    <p className="text-sm font-medium text-slate-500">
-                                        Unsuccessful Repair
-                                    </p>
-                                    <h2 className="mt-2 text-3xl font-bold text-slate-700">
-                                        {totalUnsuccessful}
-                                    </h2>
-                                    <p className="mt-1 text-xs text-slate-400">
-                                        Repairs not completed successfully
-                                    </p>
-                                </div>
-
-                                <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-slate-100 text-2xl">
-                                    ✕
-                                </div>
-                            </div>
-                        </div>
+                    <div className="mb-7 grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-4">
+                        <StatCard
+                            title="Total Damaged"
+                            value={totalDamaged}
+                            subtitle="Devices requiring attention"
+                            icon={AlertTriangle}
+                            iconBg="bg-rose-500/20"
+                            iconColor="text-rose-300"
+                            valueColor="text-rose-400"
+                            accent="bg-rose-400"
+                            delay={0}
+                        />
+                        <StatCard
+                            title="Under Repair"
+                            value={totalUnderRepair}
+                            subtitle="Currently being repaired"
+                            icon={Wrench}
+                            iconBg="bg-amber-500/20"
+                            iconColor="text-amber-300"
+                            valueColor="text-amber-400"
+                            accent="bg-amber-400"
+                            delay={80}
+                        />
+                        <StatCard
+                            title="Successful Repair"
+                            value={totalSuccessful}
+                            subtitle="Repairs completed successfully"
+                            icon={CheckCircle2}
+                            iconBg="bg-emerald-500/20"
+                            iconColor="text-emerald-300"
+                            valueColor="text-emerald-400"
+                            accent="bg-emerald-400"
+                            delay={160}
+                        />
+                        <StatCard
+                            title="Unsuccessful Repair"
+                            value={totalUnsuccessful}
+                            subtitle="Repairs not completed successfully"
+                            icon={XCircle}
+                            iconBg="bg-slate-500/20"
+                            iconColor="text-slate-300"
+                            valueColor="text-white"
+                            accent="bg-slate-400"
+                            delay={240}
+                        />
                     </div>
 
                     {/* MAIN MANAGEMENT PANEL */}
-                    <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+                    <ScrollReveal delay={120} className="overflow-hidden rounded-3xl border border-white/5 bg-[#212b42]">
 
                         {/* PANEL HEADER */}
-                        <div className="border-b border-slate-200 p-5 sm:p-6">
+                        <div className="border-b border-white/5 p-5 sm:p-6">
                             <div className="flex flex-col justify-between gap-4 lg:flex-row lg:items-center">
                                 <div>
-                                    <h2 className="text-lg font-bold text-slate-800">
-                                        Device Management
-                                    </h2>
-                                    <p className="mt-1 text-xs text-slate-500">
+                                    <div className="flex items-center gap-2.5">
+                                        <span className="h-6 w-1.5 rounded-full bg-amber-400 shadow-[0_0_10px_rgba(251,191,36,0.4)]" />
+                                        <h2 className="text-lg font-bold text-white">
+                                            Device Management
+                                        </h2>
+                                    </div>
+                                    <p className="ml-4 mt-1 text-xs text-slate-400">
                                         Select a section to manage devices and view records.
                                     </p>
                                 </div>
 
-                                <div className="relative w-full lg:max-w-sm">
-                                    <span className="absolute left-4 top-1/2 -translate-y-1/2 text-lg text-slate-400">
-                                        ⌕
-                                    </span>
+                                <div className="group relative w-full lg:max-w-sm">
+                                    <Search className="absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500 transition-transform duration-300 group-focus-within:scale-110 group-focus-within:rotate-6 group-focus-within:text-amber-400" />
 
                                     <input
                                         type="text"
                                         value={searchTerm}
                                         onChange={(e) => setSearchTerm(e.target.value)}
                                         placeholder="Search product, Asset ID, serial..."
-                                        className="w-full rounded-xl border border-slate-200 bg-slate-50 py-3 pl-11 pr-10 text-sm outline-none transition placeholder:text-slate-400 focus:border-blue-400 focus:bg-white focus:ring-2 focus:ring-blue-50"
+                                        className="w-full rounded-2xl border border-white/10 bg-[#141a2b] py-3 pl-11 pr-10 text-sm text-white outline-none transition placeholder:text-slate-500 focus:border-amber-400"
                                     />
 
                                     {searchTerm && (
                                         <button
                                             type="button"
                                             onClick={() => setSearchTerm('')}
-                                            className="absolute right-3 top-1/2 -translate-y-1/2 rounded-md px-2 py-1 text-sm font-bold text-slate-400 hover:bg-slate-200 hover:text-slate-700"
+                                            className="absolute right-3 top-1/2 -translate-y-1/2 rounded-md p-1 text-slate-400 transition-transform duration-200 hover:scale-110 hover:rotate-90 hover:bg-white/10 hover:text-white"
                                         >
-                                            ✕
+                                            <X className="h-4 w-4" />
                                         </button>
                                     )}
                                 </div>
                             </div>
 
                             {/* TABS */}
-                            <div className="mt-6 grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
-                                {tabs.map((tab) => (
-                                    <button
-                                        key={tab.name}
-                                        type="button"
-                                        onClick={() => {
-                                            setActiveTab(tab.name);
-                                            setSearchTerm('');
-                                        }}
-                                        className={`flex min-w-0 items-center justify-between gap-3 rounded-xl border px-3 py-3 text-left text-xs font-semibold transition sm:px-4 sm:text-sm ${
-                                            activeTab === tab.name
-                                                ? 'border-[#101d36] bg-[#101d36] text-white shadow-sm'
-                                                : 'border-slate-200 bg-white text-slate-600 hover:border-blue-200 hover:bg-blue-50'
-                                        }`}
-                                    >
-                                        <span className="flex min-w-0 items-center gap-2">
-                                            <span className="text-base">
-                                                {tab.icon}
-                                            </span>
-                                            <span className="truncate">
-                                                {tab.name}
-                                            </span>
-                                        </span>
+                            <div className="mt-6 grid grid-cols-2 gap-2.5 sm:flex sm:flex-wrap">
+                                {tabs.map((tab) => {
+                                    const IconComponent = tab.icon;
+                                    const isActive = activeTab === tab.name;
 
-                                        <span
-                                            className={`flex h-6 min-w-6 shrink-0 items-center justify-center rounded-full px-1.5 text-[10px] font-bold ${
-                                                activeTab === tab.name
-                                                    ? 'bg-white/15 text-white'
-                                                    : 'bg-slate-100 text-slate-600'
+                                    return (
+                                        <button
+                                            key={tab.name}
+                                            type="button"
+                                            onClick={() => {
+                                                setActiveTab(tab.name);
+                                                setSearchTerm('');
+                                            }}
+                                            className={`group flex min-w-0 items-center justify-between gap-3 rounded-2xl border px-3 py-3 text-left text-xs font-bold transition-all duration-200 sm:px-4 sm:text-sm ${
+                                                isActive
+                                                    ? 'border-amber-400 bg-amber-400 text-slate-950 shadow-lg shadow-amber-400/15'
+                                                    : 'border-white/10 bg-[#141a2b] text-slate-300 hover:-translate-y-0.5 hover:border-white/20 hover:bg-[#1a2236] hover:text-white'
                                             }`}
                                         >
-                                            {tab.count}
-                                        </span>
-                                    </button>
-                                ))}
+                                            <span className="flex min-w-0 items-center gap-2">
+                                                <IconComponent
+                                                    className={`h-4 w-4 shrink-0 transition-transform duration-300 group-hover:scale-110 group-hover:rotate-6 ${
+                                                        isActive ? 'text-slate-950' : tab.color
+                                                    }`}
+                                                />
+                                                <span className="truncate">
+                                                    {tab.name}
+                                                </span>
+                                            </span>
+
+                                            <span
+                                                className={`flex h-6 min-w-6 shrink-0 items-center justify-center rounded-full px-1.5 text-[10px] font-extrabold ${
+                                                    isActive
+                                                        ? 'bg-slate-950/15 text-slate-950'
+                                                        : 'bg-white/10 text-slate-300'
+                                                }`}
+                                            >
+                                                {tab.count}
+                                            </span>
+                                        </button>
+                                    );
+                                })}
                             </div>
                         </div>
 
                         {/* TABLE HEADER */}
-                        <div className="flex flex-col justify-between gap-2 border-b border-slate-100 bg-slate-50/70 px-5 py-4 sm:flex-row sm:items-center">
+                        <div className="flex flex-col justify-between gap-2 border-b border-white/5 bg-[#1a2236]/60 px-5 py-4 sm:flex-row sm:items-center">
                             <div>
-                                <h3 className="font-bold text-slate-800">
+                                <h3 className="font-bold text-white">
                                     {activeTab}
                                 </h3>
-                                <p className="mt-1 text-xs text-slate-500">
+                                <p className="mt-1 text-xs text-slate-400">
                                     {filteredData.length} record(s) found
                                     {searchTerm ? ' for your search' : ''}
                                 </p>
                             </div>
 
                             <div className="flex items-center gap-2">
-                                <span className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-500">
+                                <span className="rounded-xl border border-amber-400/30 bg-amber-400/15 px-3 py-1.5 text-xs font-bold text-amber-300">
                                     {activeTab}
                                 </span>
                             </div>
@@ -1080,11 +1188,11 @@ const DamageRepairManagement = () => {
                         {/* TABLE CONTENT */}
                         {loading ? (
                             <div className="flex flex-col items-center justify-center py-20">
-                                <div className="h-10 w-10 animate-spin rounded-full border-4 border-blue-100 border-t-blue-600" />
-                                <p className="mt-4 text-sm font-medium text-slate-600">
+                                <div className="h-12 w-12 animate-spin rounded-full border-4 border-white/10 border-t-amber-400" />
+                                <p className="mt-4 animate-pulse text-sm font-medium text-slate-400">
                                     Loading management data...
                                 </p>
-                                <p className="mt-1 text-xs text-slate-400">
+                                <p className="mt-1 text-xs text-slate-500">
                                     Please wait a moment
                                 </p>
                             </div>
@@ -1096,43 +1204,43 @@ const DamageRepairManagement = () => {
                                     : renderAssetTable()}
                             </>
                         )}
-                    </div>
+                    </ScrollReveal>
 
                     {/* FOOTER NOTE */}
-                    <div className="mt-5 flex flex-col gap-2 rounded-xl border border-slate-200 bg-white px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
-                        <p className="text-xs text-slate-500">
-                            <span className="font-semibold text-slate-700">
+                    <ScrollReveal delay={180} className="mt-5 flex flex-col gap-2 rounded-2xl border border-white/5 bg-[#1a2236] px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
+                        <p className="text-xs text-slate-400">
+                            <span className="font-semibold text-white">
                                 UMC IT Inventory
                             </span>
                             {' '}· Damage & Repair Management
                         </p>
 
-                        <p className="text-xs text-slate-400">
+                        <p className="text-xs text-slate-500">
                             Use Refresh Data to load the latest records.
                         </p>
-                    </div>
+                    </ScrollReveal>
                 </div>
             </main>
 
             {/* DETAILS MODAL */}
             {showDetailsModal && selectedAsset && (
                 <div
-                    className="fixed inset-0 z-[100] flex items-center justify-center overflow-y-auto bg-slate-950/60 p-4 backdrop-blur-[2px]"
+                    className="dr-fade-in fixed inset-0 z-[100] flex items-center justify-center overflow-y-auto bg-black/70 p-4 backdrop-blur-sm"
                     onClick={closeDetails}
                 >
                     <div
-                        className="my-auto w-full max-w-3xl overflow-hidden rounded-2xl bg-white shadow-2xl"
+                        className="dr-modal-in my-auto w-full max-w-3xl overflow-hidden rounded-3xl border border-white/10 bg-[#212b42] shadow-2xl"
                         onClick={(e) => e.stopPropagation()}
                     >
-                        <div className="flex items-center justify-between bg-[#101d36] px-6 py-5 text-white">
+                        <div className="flex items-center justify-between border-b border-white/10 bg-[#1a2236] px-6 py-5 text-white">
                             <div>
-                                <p className="text-[10px] font-bold uppercase tracking-widest text-blue-200">
+                                <p className="text-[10px] font-bold uppercase tracking-widest text-amber-400">
                                     Device Information
                                 </p>
                                 <h2 className="mt-1 text-lg font-bold">
                                     Device Details
                                 </h2>
-                                <p className="mt-1 font-mono text-xs text-blue-200">
+                                <p className="mt-1 font-mono text-xs text-slate-400">
                                     {getAssetId(selectedAsset)}
                                 </p>
                             </div>
@@ -1140,9 +1248,9 @@ const DamageRepairManagement = () => {
                             <button
                                 type="button"
                                 onClick={closeDetails}
-                                className="rounded-lg px-3 py-2 text-xl text-white transition hover:bg-white/10"
+                                className="rounded-xl p-2 text-slate-300 transition-all duration-200 hover:scale-110 hover:rotate-90 hover:bg-white/10 hover:text-white"
                             >
-                                ×
+                                <X className="h-5 w-5" />
                             </button>
                         </div>
 
@@ -1150,7 +1258,7 @@ const DamageRepairManagement = () => {
 
                             {/* DEVICE INFORMATION */}
                             <div>
-                                <h3 className="mb-3 text-sm font-bold text-slate-800">
+                                <h3 className="mb-3 text-sm font-bold text-white">
                                     General Information
                                 </h3>
 
@@ -1167,12 +1275,12 @@ const DamageRepairManagement = () => {
                                     ].map(([label, value]) => (
                                         <div
                                             key={label}
-                                            className="rounded-xl border border-slate-200 bg-slate-50 p-4"
+                                            className="rounded-2xl border border-white/5 bg-[#141a2b] p-4 transition hover:border-white/15"
                                         >
-                                            <p className="text-[11px] font-medium uppercase tracking-wide text-slate-400">
+                                            <p className="text-[11px] font-medium uppercase tracking-wide text-slate-500">
                                                 {label}
                                             </p>
-                                            <p className="mt-2 break-words text-sm font-semibold text-slate-800">
+                                            <p className="mt-2 break-words text-sm font-semibold text-white">
                                                 {value}
                                             </p>
                                         </div>
@@ -1183,10 +1291,10 @@ const DamageRepairManagement = () => {
                             {/* REPAIR HISTORY */}
                             <div>
                                 <div className="mb-3 flex items-center justify-between">
-                                    <h3 className="text-sm font-bold text-slate-800">
+                                    <h3 className="text-sm font-bold text-white">
                                         Repair History
                                     </h3>
-                                    <span className="rounded-full bg-amber-50 px-3 py-1 text-xs font-semibold text-amber-700">
+                                    <span className="rounded-full border border-amber-400/20 bg-amber-500/15 px-3 py-1 text-xs font-semibold text-amber-300">
                                         {getAssetRepairHistory(selectedAsset).length} Record(s)
                                     </span>
                                 </div>
@@ -1195,40 +1303,40 @@ const DamageRepairManagement = () => {
                                     {getAssetRepairHistory(selectedAsset).map((repair) => (
                                         <div
                                             key={repair._id}
-                                            className="rounded-xl border border-slate-200 p-4"
+                                            className="rounded-2xl border border-white/5 bg-[#141a2b] p-4 transition hover:border-white/15"
                                         >
                                             <div className="flex flex-wrap items-center justify-between gap-2">
-                                                <p className="font-mono text-xs font-bold text-blue-700">
+                                                <p className="font-mono text-xs font-bold text-amber-400">
                                                     {repair.repairNumber}
                                                 </p>
                                                 {getStatusBadge(repair.status)}
                                             </div>
 
-                                            <p className="mt-3 text-sm leading-6 text-slate-700">
+                                            <p className="mt-3 text-sm leading-6 text-slate-200">
                                                 {repair.issueDescription}
                                             </p>
 
-                                            <div className="mt-3 grid grid-cols-1 gap-3 rounded-lg bg-slate-50 p-3 text-xs text-slate-500 sm:grid-cols-2">
+                                            <div className="mt-3 grid grid-cols-1 gap-3 rounded-xl bg-[#1a2236] p-3 text-xs text-slate-400 sm:grid-cols-2">
                                                 <p>
-                                                    <span className="font-semibold text-slate-700">Sent:</span>
+                                                    <span className="font-semibold text-slate-200">Sent:</span>
                                                     {' '}{formatDate(repair.sentForRepairAt)}
                                                 </p>
                                                 <p>
-                                                    <span className="font-semibold text-slate-700">Completed:</span>
+                                                    <span className="font-semibold text-slate-200">Completed:</span>
                                                     {' '}{formatDate(repair.completedAt)}
                                                 </p>
                                                 <p>
-                                                    <span className="font-semibold text-slate-700">Provider:</span>
+                                                    <span className="font-semibold text-slate-200">Provider:</span>
                                                     {' '}{repair.repairProvider || 'N/A'}
                                                 </p>
                                                 <p>
-                                                    <span className="font-semibold text-slate-700">Actual Cost:</span>
+                                                    <span className="font-semibold text-slate-200">Actual Cost:</span>
                                                     {' '}{formatCurrency(repair.actualCost)}
                                                 </p>
                                             </div>
 
                                             {repair.resultNotes && (
-                                                <p className="mt-3 rounded-lg border border-slate-100 bg-slate-50 p-3 text-xs leading-5 text-slate-600">
+                                                <p className="mt-3 rounded-xl border border-white/5 bg-[#1a2236] p-3 text-xs leading-5 text-slate-300">
                                                     {repair.resultNotes}
                                                 </p>
                                             )}
@@ -1236,7 +1344,7 @@ const DamageRepairManagement = () => {
                                     ))}
 
                                     {getAssetRepairHistory(selectedAsset).length === 0 && (
-                                        <p className="rounded-xl border border-dashed border-slate-200 bg-slate-50 p-5 text-center text-sm text-slate-500">
+                                        <p className="rounded-2xl border border-dashed border-white/10 bg-[#141a2b] p-5 text-center text-sm text-slate-500">
                                             No repair history found.
                                         </p>
                                     )}
@@ -1246,10 +1354,10 @@ const DamageRepairManagement = () => {
                             {/* DAMAGE HISTORY */}
                             <div>
                                 <div className="mb-3 flex items-center justify-between">
-                                    <h3 className="text-sm font-bold text-slate-800">
+                                    <h3 className="text-sm font-bold text-white">
                                         Damage History
                                     </h3>
-                                    <span className="rounded-full bg-red-50 px-3 py-1 text-xs font-semibold text-red-700">
+                                    <span className="rounded-full border border-rose-400/20 bg-rose-500/15 px-3 py-1 text-xs font-semibold text-rose-300">
                                         {getAssetDamageHistory(selectedAsset).length} Record(s)
                                     </span>
                                 </div>
@@ -1258,25 +1366,25 @@ const DamageRepairManagement = () => {
                                     {getAssetDamageHistory(selectedAsset).map((damage) => (
                                         <div
                                             key={damage._id}
-                                            className="rounded-xl border border-red-100 bg-red-50/40 p-4"
+                                            className="rounded-2xl border border-rose-400/20 bg-rose-500/10 p-4"
                                         >
                                             <div className="flex flex-wrap items-center justify-between gap-2">
-                                                <p className="text-xs font-bold text-red-700">
+                                                <p className="text-xs font-bold text-rose-300">
                                                     {damage.source}
                                                 </p>
-                                                <span className="text-xs text-slate-500">
+                                                <span className="text-xs text-slate-400">
                                                     {formatDate(damage.damagedAt)}
                                                 </span>
                                             </div>
 
-                                            <p className="mt-2 text-sm leading-6 text-slate-700">
+                                            <p className="mt-2 text-sm leading-6 text-slate-200">
                                                 {damage.damageDescription || 'No description provided.'}
                                             </p>
                                         </div>
                                     ))}
 
                                     {getAssetDamageHistory(selectedAsset).length === 0 && (
-                                        <p className="rounded-xl border border-dashed border-slate-200 bg-slate-50 p-5 text-center text-sm text-slate-500">
+                                        <p className="rounded-2xl border border-dashed border-white/10 bg-[#141a2b] p-5 text-center text-sm text-slate-500">
                                             No damage history found.
                                         </p>
                                     )}
@@ -1284,11 +1392,11 @@ const DamageRepairManagement = () => {
                             </div>
                         </div>
 
-                        <div className="flex justify-end border-t border-slate-200 bg-slate-50/70 p-5">
+                        <div className="flex justify-end border-t border-white/10 bg-[#1a2236] p-5">
                             <button
                                 type="button"
                                 onClick={closeDetails}
-                                className="rounded-xl bg-[#101d36] px-6 py-3 text-sm font-semibold text-white transition hover:bg-blue-900"
+                                className="rounded-2xl bg-amber-400 px-6 py-3 text-sm font-extrabold text-slate-950 transition-all hover:-translate-y-0.5 hover:bg-amber-300 active:scale-95"
                             >
                                 Close Details
                             </button>
@@ -1300,16 +1408,16 @@ const DamageRepairManagement = () => {
             {/* ACTION MODAL */}
             {showActionModal && selectedAsset && (
                 <div
-                    className="fixed inset-0 z-[110] flex items-center justify-center overflow-y-auto bg-slate-950/60 p-4 backdrop-blur-[2px]"
+                    className="dr-fade-in fixed inset-0 z-[110] flex items-center justify-center overflow-y-auto bg-black/70 p-4 backdrop-blur-sm"
                     onClick={closeActionModal}
                 >
                     <div
-                        className="my-auto w-full max-w-xl overflow-hidden rounded-2xl bg-white shadow-2xl"
+                        className="dr-modal-in my-auto w-full max-w-xl overflow-hidden rounded-3xl border border-white/10 bg-[#212b42] shadow-2xl"
                         onClick={(e) => e.stopPropagation()}
                     >
-                        <div className="flex items-center justify-between bg-[#101d36] px-6 py-5 text-white">
+                        <div className="flex items-center justify-between border-b border-white/10 bg-[#1a2236] px-6 py-5 text-white">
                             <div>
-                                <p className="text-[10px] font-bold uppercase tracking-widest text-blue-200">
+                                <p className="text-[10px] font-bold uppercase tracking-widest text-amber-400">
                                     Damage & Repair Action
                                 </p>
 
@@ -1321,7 +1429,7 @@ const DamageRepairManagement = () => {
                                             : 'Complete Repair'}
                                 </h2>
 
-                                <p className="mt-1 text-xs text-blue-200">
+                                <p className="mt-1 text-xs text-slate-400">
                                     {getAssetId(selectedAsset)} · {getProductName(selectedAsset)}
                                 </p>
                             </div>
@@ -1329,9 +1437,9 @@ const DamageRepairManagement = () => {
                             <button
                                 type="button"
                                 onClick={closeActionModal}
-                                className="rounded-lg px-3 py-2 text-xl text-white transition hover:bg-white/10"
+                                className="rounded-xl p-2 text-slate-300 transition-all duration-200 hover:scale-110 hover:rotate-90 hover:bg-white/10 hover:text-white"
                             >
-                                ×
+                                <X className="h-5 w-5" />
                             </button>
                         </div>
 
@@ -1342,7 +1450,7 @@ const DamageRepairManagement = () => {
                                 {actionType === 'damage' && (
                                     <>
                                         <div>
-                                            <label className="mb-2 block text-sm font-semibold text-slate-700">
+                                            <label className="mb-2 block text-sm font-semibold text-slate-300">
                                                 Damage Description
                                             </label>
 
@@ -1352,12 +1460,12 @@ const DamageRepairManagement = () => {
                                                 onChange={handleInputChange}
                                                 rows="4"
                                                 placeholder="Describe the damage..."
-                                                className="w-full rounded-xl border border-slate-200 px-4 py-3 text-sm outline-none transition focus:border-blue-400 focus:ring-2 focus:ring-blue-50"
+                                                className="w-full rounded-2xl border border-white/10 bg-[#141a2b] px-4 py-3 text-sm text-white outline-none transition placeholder:text-slate-500 focus:border-amber-400"
                                             />
                                         </div>
 
                                         <div>
-                                            <label className="mb-2 block text-sm font-semibold text-slate-700">
+                                            <label className="mb-2 block text-sm font-semibold text-slate-300">
                                                 Additional Notes
                                             </label>
 
@@ -1367,11 +1475,11 @@ const DamageRepairManagement = () => {
                                                 onChange={handleInputChange}
                                                 rows="3"
                                                 placeholder="Additional notes..."
-                                                className="w-full rounded-xl border border-slate-200 px-4 py-3 text-sm outline-none transition focus:border-blue-400 focus:ring-2 focus:ring-blue-50"
+                                                className="w-full rounded-2xl border border-white/10 bg-[#141a2b] px-4 py-3 text-sm text-white outline-none transition placeholder:text-slate-500 focus:border-amber-400"
                                             />
                                         </div>
 
-                                        <div className="rounded-xl border border-red-100 bg-red-50 p-4 text-xs leading-5 text-red-700">
+                                        <div className="rounded-2xl border border-rose-400/20 bg-rose-500/10 p-4 text-xs leading-5 text-rose-300">
                                             This action will change the Asset and linked StockUnit status to Damaged.
                                         </div>
                                     </>
@@ -1381,7 +1489,7 @@ const DamageRepairManagement = () => {
                                 {actionType === 'repair' && (
                                     <>
                                         <div>
-                                            <label className="mb-2 block text-sm font-semibold text-slate-700">
+                                            <label className="mb-2 block text-sm font-semibold text-slate-300">
                                                 Issue Description *
                                             </label>
 
@@ -1392,12 +1500,12 @@ const DamageRepairManagement = () => {
                                                 rows="3"
                                                 required
                                                 placeholder="Describe the problem..."
-                                                className="w-full rounded-xl border border-slate-200 px-4 py-3 text-sm outline-none transition focus:border-blue-400 focus:ring-2 focus:ring-blue-50"
+                                                className="w-full rounded-2xl border border-white/10 bg-[#141a2b] px-4 py-3 text-sm text-white outline-none transition placeholder:text-slate-500 focus:border-amber-400"
                                             />
                                         </div>
 
                                         <div>
-                                            <label className="mb-2 block text-sm font-semibold text-slate-700">
+                                            <label className="mb-2 block text-sm font-semibold text-slate-300">
                                                 Repair Provider
                                             </label>
 
@@ -1407,12 +1515,12 @@ const DamageRepairManagement = () => {
                                                 value={formData.repairProvider}
                                                 onChange={handleInputChange}
                                                 placeholder="Repair company / provider"
-                                                className="w-full rounded-xl border border-slate-200 px-4 py-3 text-sm outline-none transition focus:border-blue-400 focus:ring-2 focus:ring-blue-50"
+                                                className="w-full rounded-2xl border border-white/10 bg-[#141a2b] px-4 py-3 text-sm text-white outline-none transition placeholder:text-slate-500 focus:border-amber-400"
                                             />
                                         </div>
 
                                         <div>
-                                            <label className="mb-2 block text-sm font-semibold text-slate-700">
+                                            <label className="mb-2 block text-sm font-semibold text-slate-300">
                                                 Technician
                                             </label>
 
@@ -1422,12 +1530,12 @@ const DamageRepairManagement = () => {
                                                 value={formData.technician}
                                                 onChange={handleInputChange}
                                                 placeholder="Technician name"
-                                                className="w-full rounded-xl border border-slate-200 px-4 py-3 text-sm outline-none transition focus:border-blue-400 focus:ring-2 focus:ring-blue-50"
+                                                className="w-full rounded-2xl border border-white/10 bg-[#141a2b] px-4 py-3 text-sm text-white outline-none transition placeholder:text-slate-500 focus:border-amber-400"
                                             />
                                         </div>
 
                                         <div>
-                                            <label className="mb-2 block text-sm font-semibold text-slate-700">
+                                            <label className="mb-2 block text-sm font-semibold text-slate-300">
                                                 Estimated Cost (৳)
                                             </label>
 
@@ -1437,12 +1545,12 @@ const DamageRepairManagement = () => {
                                                 min="0"
                                                 value={formData.estimatedCost}
                                                 onChange={handleInputChange}
-                                                className="w-full rounded-xl border border-slate-200 px-4 py-3 text-sm outline-none transition focus:border-blue-400 focus:ring-2 focus:ring-blue-50"
+                                                className="w-full rounded-2xl border border-white/10 bg-[#141a2b] px-4 py-3 text-sm text-white outline-none transition focus:border-amber-400"
                                             />
                                         </div>
 
                                         <div>
-                                            <label className="mb-2 block text-sm font-semibold text-slate-700">
+                                            <label className="mb-2 block text-sm font-semibold text-slate-300">
                                                 Notes
                                             </label>
 
@@ -1452,11 +1560,11 @@ const DamageRepairManagement = () => {
                                                 onChange={handleInputChange}
                                                 rows="2"
                                                 placeholder="Additional notes..."
-                                                className="w-full rounded-xl border border-slate-200 px-4 py-3 text-sm outline-none transition focus:border-blue-400 focus:ring-2 focus:ring-blue-50"
+                                                className="w-full rounded-2xl border border-white/10 bg-[#141a2b] px-4 py-3 text-sm text-white outline-none transition placeholder:text-slate-500 focus:border-amber-400"
                                             />
                                         </div>
 
-                                        <div className="rounded-xl border border-amber-100 bg-amber-50 p-4 text-xs leading-5 text-amber-700">
+                                        <div className="rounded-2xl border border-amber-400/20 bg-amber-500/10 p-4 text-xs leading-5 text-amber-300">
                                             The same Asset and StockUnit will be moved to Under Repair. No new record will be created.
                                         </div>
                                     </>
@@ -1466,7 +1574,7 @@ const DamageRepairManagement = () => {
                                 {actionType === 'complete' && (
                                     <>
                                         <div>
-                                            <label className="mb-2 block text-sm font-semibold text-slate-700">
+                                            <label className="mb-2 block text-sm font-semibold text-slate-300">
                                                 Repair Result *
                                             </label>
 
@@ -1474,7 +1582,7 @@ const DamageRepairManagement = () => {
                                                 name="status"
                                                 value={formData.status}
                                                 onChange={handleInputChange}
-                                                className="w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm outline-none transition focus:border-blue-400 focus:ring-2 focus:ring-blue-50"
+                                                className="w-full rounded-2xl border border-white/10 bg-[#141a2b] px-4 py-3 text-sm text-white outline-none transition focus:border-amber-400"
                                             >
                                                 <option value="Successful">
                                                     Successful - Return to Available Inventory
@@ -1487,7 +1595,7 @@ const DamageRepairManagement = () => {
                                         </div>
 
                                         <div>
-                                            <label className="mb-2 block text-sm font-semibold text-slate-700">
+                                            <label className="mb-2 block text-sm font-semibold text-slate-300">
                                                 Actual Repair Cost (৳)
                                             </label>
 
@@ -1497,12 +1605,12 @@ const DamageRepairManagement = () => {
                                                 min="0"
                                                 value={formData.actualCost}
                                                 onChange={handleInputChange}
-                                                className="w-full rounded-xl border border-slate-200 px-4 py-3 text-sm outline-none transition focus:border-blue-400 focus:ring-2 focus:ring-blue-50"
+                                                className="w-full rounded-2xl border border-white/10 bg-[#141a2b] px-4 py-3 text-sm text-white outline-none transition focus:border-amber-400"
                                             />
                                         </div>
 
                                         <div>
-                                            <label className="mb-2 block text-sm font-semibold text-slate-700">
+                                            <label className="mb-2 block text-sm font-semibold text-slate-300">
                                                 Result Notes
                                             </label>
 
@@ -1512,14 +1620,14 @@ const DamageRepairManagement = () => {
                                                 onChange={handleInputChange}
                                                 rows="3"
                                                 placeholder="Repair result details..."
-                                                className="w-full rounded-xl border border-slate-200 px-4 py-3 text-sm outline-none transition focus:border-blue-400 focus:ring-2 focus:ring-blue-50"
+                                                className="w-full rounded-2xl border border-white/10 bg-[#141a2b] px-4 py-3 text-sm text-white outline-none transition placeholder:text-slate-500 focus:border-amber-400"
                                             />
                                         </div>
 
-                                        <div className={`rounded-xl p-4 text-xs leading-5 ${
+                                        <div className={`rounded-2xl p-4 text-xs leading-5 ${
                                             formData.status === 'Successful'
-                                                ? 'border border-emerald-100 bg-emerald-50 text-emerald-700'
-                                                : 'border border-red-100 bg-red-50 text-red-700'
+                                                ? 'border border-emerald-400/20 bg-emerald-500/10 text-emerald-300'
+                                                : 'border border-rose-400/20 bg-rose-500/10 text-rose-300'
                                         }`}>
                                             {formData.status === 'Successful'
                                                 ? 'Successful repair: the same StockUnit will return to Available Inventory.'
@@ -1530,12 +1638,12 @@ const DamageRepairManagement = () => {
                             </div>
 
                             {/* MODAL FOOTER */}
-                            <div className="flex flex-col-reverse gap-3 border-t border-slate-200 bg-slate-50/70 p-5 sm:flex-row sm:justify-end">
+                            <div className="flex flex-col-reverse gap-3 border-t border-white/10 bg-[#1a2236] p-5 sm:flex-row sm:justify-end">
                                 <button
                                     type="button"
                                     onClick={closeActionModal}
                                     disabled={submitting}
-                                    className="rounded-xl border border-slate-200 bg-white px-6 py-3 text-sm font-semibold text-slate-600 transition hover:bg-slate-100 disabled:opacity-50"
+                                    className="rounded-2xl border border-white/10 bg-[#141a2b] px-6 py-3 text-sm font-semibold text-slate-300 transition hover:bg-white/5 hover:text-white disabled:opacity-50"
                                 >
                                     Cancel
                                 </button>
@@ -1543,12 +1651,12 @@ const DamageRepairManagement = () => {
                                 <button
                                     type="submit"
                                     disabled={submitting}
-                                    className={`rounded-xl px-6 py-3 text-sm font-semibold text-white transition disabled:cursor-not-allowed disabled:opacity-50 ${
+                                    className={`rounded-2xl px-6 py-3 text-sm font-extrabold text-white transition-all hover:-translate-y-0.5 active:scale-95 disabled:cursor-not-allowed disabled:opacity-50 ${
                                         actionType === 'damage'
-                                            ? 'bg-red-600 hover:bg-red-700'
+                                            ? 'bg-rose-600 hover:bg-rose-500'
                                             : actionType === 'repair'
-                                                ? 'bg-amber-600 hover:bg-amber-700'
-                                                : 'bg-emerald-600 hover:bg-emerald-700'
+                                                ? 'bg-amber-400 text-slate-950 hover:bg-amber-300'
+                                                : 'bg-emerald-600 hover:bg-emerald-500'
                                     }`}
                                 >
                                     {submitting
@@ -1564,6 +1672,39 @@ const DamageRepairManagement = () => {
                     </div>
                 </div>
             )}
+
+            {/* ANIMATIONS */}
+            <style>{`
+                @keyframes drFadeIn {
+                    from {
+                        opacity: 0;
+                        transform: translateY(12px);
+                    }
+                    to {
+                        opacity: 1;
+                        transform: translateY(0);
+                    }
+                }
+
+                @keyframes drModalIn {
+                    from {
+                        opacity: 0;
+                        transform: translateY(18px) scale(0.97);
+                    }
+                    to {
+                        opacity: 1;
+                        transform: translateY(0) scale(1);
+                    }
+                }
+
+                .dr-fade-in {
+                    animation: drFadeIn 0.45s cubic-bezier(0.22, 1, 0.36, 1) both;
+                }
+
+                .dr-modal-in {
+                    animation: drModalIn 0.3s cubic-bezier(0.22, 1, 0.36, 1) both;
+                }
+            `}</style>
         </div>
     );
 };

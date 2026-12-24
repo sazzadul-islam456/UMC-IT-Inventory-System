@@ -1,4 +1,25 @@
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, useRef } from 'react';
+import {
+    Undo2,
+    RefreshCw,
+    Plus,
+    X,
+    CheckCircle2,
+    XCircle,
+    Package,
+    FileText,
+    Search,
+    Eye,
+    Printer,
+    Loader2,
+    AlertTriangle,
+    ChevronLeft,
+    ChevronRight,
+    ClipboardList,
+    Calendar,
+    Building2,
+    RotateCcw
+} from 'lucide-react';
 import AdminSidebar from '../../components/AdminSidebar.jsx';
 
 import API_BASE_URL from '../../api.js';
@@ -10,6 +31,86 @@ const getHeaders = () => ({
     'Content-Type': 'application/json',
     Authorization: `Bearer ${localStorage.getItem('pos-token')}`
 });
+
+// SCROLL REVEAL HOOK
+const useInView = (options = { threshold: 0.08, rootMargin: '0px 0px -30px 0px' }) => {
+    const ref = useRef(null);
+    const [isInView, setIsInView] = useState(false);
+
+    useEffect(() => {
+        const element = ref.current;
+        if (!element) return;
+
+        const observer = new IntersectionObserver(([entry]) => {
+            if (entry.isIntersecting) {
+                setIsInView(true);
+                observer.unobserve(element);
+            }
+        }, options);
+
+        observer.observe(element);
+        return () => observer.disconnect();
+    }, []);
+
+    return [ref, isInView];
+};
+
+// SCROLL REVEAL WRAPPER
+const ScrollReveal = ({ children, delay = 0, className = '', direction = 'up' }) => {
+    const [ref, isInView] = useInView();
+
+    const directionClasses = {
+        up: 'translate-y-6',
+        down: '-translate-y-6',
+        left: 'translate-x-6',
+        right: '-translate-x-6',
+        zoom: 'scale-95'
+    };
+
+    return (
+        <div
+            ref={ref}
+            className={`transition-all duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+                isInView
+                    ? 'opacity-100 translate-y-0 translate-x-0 scale-100'
+                    : `opacity-0 ${directionClasses[direction] || 'translate-y-6'}`
+            } ${className}`}
+            style={{ transitionDelay: `${delay}ms` }}
+        >
+            {children}
+        </div>
+    );
+};
+
+// SMOOTH ANIMATED NUMBER COUNTER
+const AnimatedNumber = ({ value, trigger = true }) => {
+    const target = Number(value) || 0;
+    const [display, setDisplay] = useState(0);
+
+    useEffect(() => {
+        if (!trigger) return;
+        if (target === 0) {
+            setDisplay(0);
+            return;
+        }
+        const duration = 750;
+        const startTime = performance.now();
+
+        const animate = (now) => {
+            const progress = Math.min((now - startTime) / duration, 1);
+            const eased = 1 - Math.pow(1 - progress, 4);
+            setDisplay(Math.round(target * eased));
+            if (progress < 1) {
+                requestAnimationFrame(animate);
+            }
+        };
+
+        const frameId = requestAnimationFrame(animate);
+        return () => cancelAnimationFrame(frameId);
+    }, [target, trigger]);
+
+    return <>{display.toLocaleString()}</>;
+};
 
 // GET ARRAY FROM API RESPONSE
 const getResponseList = (data, key) => {
@@ -56,28 +157,28 @@ const getRelationName = (value) => {
     return 'N/A';
 };
 
-// GET STATUS STYLE
+// GET STATUS STYLE (DARK THEME)
 const getStatusStyle = (status) => {
     switch (status) {
         case 'Completed':
         case 'Available':
-            return 'bg-emerald-100 text-emerald-700';
+            return 'border border-emerald-400/25 bg-emerald-500/15 text-emerald-300';
 
         case 'Cancelled':
         case 'Damaged':
-            return 'bg-red-100 text-red-700';
+            return 'border border-rose-400/25 bg-rose-500/15 text-rose-300';
 
         case 'Assigned':
-            return 'bg-blue-100 text-blue-700';
+            return 'border border-blue-400/25 bg-blue-500/15 text-blue-300';
 
         case 'Under Repair':
-            return 'bg-orange-100 text-orange-700';
+            return 'border border-amber-400/25 bg-amber-500/15 text-amber-300';
 
         case 'Returned':
-            return 'bg-slate-200 text-slate-700';
+            return 'border border-white/10 bg-white/10 text-slate-300';
 
         default:
-            return 'bg-slate-100 text-slate-700';
+            return 'border border-white/10 bg-white/10 text-slate-300';
     }
 };
 
@@ -747,21 +848,26 @@ const SupplierReturnManagement = () => {
     const selectedCount = selectedUnitIds.length;
 
     return (
-        <div className="min-h-screen bg-slate-100 flex">
+        <div className="min-h-screen bg-[#141a2b] text-white flex">
             <AdminSidebar />
 
             <main className="flex-1 lg:ml-64 min-w-0">
 
-                {/* TOPBAR - DASHBOARD STYLE */}
-                <header className="bg-white border-b border-slate-200 px-4 sm:px-6 lg:px-8 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4 sticky top-0 z-20">
-                    <div className="min-w-0">
-                        <p className="text-[10px] sm:text-xs text-slate-400 font-semibold tracking-wide">
-                            UNITED MEDICAL COLLEGE / ADMIN
-                        </p>
+                {/* TOPBAR */}
+                <header className="bg-[#1a2236]/95 border-b border-white/5 px-4 sm:px-6 lg:px-8 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4 sticky top-0 z-20 backdrop-blur">
+                    <div className="group flex items-center gap-3.5 min-w-0">
+                        <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-amber-400 text-slate-950 shadow-lg shadow-amber-400/20 transition-all duration-300 group-hover:scale-110 group-hover:-rotate-6">
+                            <Undo2 className="h-6 w-6" strokeWidth={2.2} />
+                        </div>
+                        <div className="min-w-0">
+                            <p className="text-[10px] sm:text-xs text-amber-400 font-bold tracking-[0.16em]">
+                                UNITED MEDICAL COLLEGE / ADMIN
+                            </p>
 
-                        <h2 className="text-lg sm:text-xl font-bold text-slate-800 mt-1 truncate">
-                            Supplier Return Management
-                        </h2>
+                            <h2 className="text-lg sm:text-xl font-extrabold text-white mt-0.5 truncate">
+                                Supplier Return Management
+                            </h2>
+                        </div>
                     </div>
 
                     <div className="flex flex-col gap-2 sm:flex-row">
@@ -769,17 +875,28 @@ const SupplierReturnManagement = () => {
                             type="button"
                             onClick={() => fetchReturns(1)}
                             disabled={loading}
-                            className="w-full rounded-xl border border-slate-200 bg-white px-5 py-2.5 text-sm font-semibold text-slate-700 shadow-sm transition hover:border-orange-300 hover:bg-orange-50 hover:text-orange-600 disabled:opacity-60 sm:w-auto"
+                            className="group inline-flex w-full items-center justify-center gap-2 rounded-2xl border border-white/10 bg-[#141a2b] px-5 py-2.5 text-sm font-semibold text-amber-400 transition-all duration-200 hover:-translate-y-0.5 hover:border-amber-400 hover:bg-amber-400/10 active:scale-95 disabled:opacity-60 sm:w-auto"
                         >
-                            {loading ? 'Refreshing...' : '↻ Refresh'}
+                            <RefreshCw className={`h-4 w-4 transition-transform duration-500 ${loading ? 'animate-spin' : 'group-hover:rotate-180'}`} />
+                            {loading ? 'Refreshing...' : 'Refresh'}
                         </button>
 
                         <button
                             type="button"
                             onClick={showCreateModal ? closeCreateModal : openCreateModal}
-                            className="w-full rounded-xl bg-blue-600 px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-blue-700 sm:w-auto"
+                            className="group inline-flex w-full items-center justify-center gap-2 rounded-2xl bg-amber-400 px-5 py-2.5 text-sm font-extrabold text-slate-950 shadow-lg shadow-amber-400/15 transition-all duration-200 hover:-translate-y-0.5 hover:bg-amber-300 active:scale-95 sm:w-auto"
                         >
-                            {showCreateModal ? '− Close Return Form' : '+ New Supplier Return'}
+                            {showCreateModal ? (
+                                <>
+                                    <X className="h-4 w-4 transition-transform duration-300 group-hover:rotate-90" />
+                                    Close Return Form
+                                </>
+                            ) : (
+                                <>
+                                    <Plus className="h-4 w-4 transition-transform duration-300 group-hover:rotate-90" strokeWidth={2.5} />
+                                    New Supplier Return
+                                </>
+                            )}
                         </button>
                     </div>
                 </header>
@@ -789,31 +906,38 @@ const SupplierReturnManagement = () => {
 
                     {/* SUCCESS MESSAGE */}
                     {successMessage && (
-                        <div className="mb-6 flex items-center justify-between gap-3 rounded-xl border border-emerald-200 bg-emerald-50 p-4">
-                            <p className="text-sm font-medium text-emerald-700">
-                                {successMessage}
-                            </p>
+                        <div className="return-fade-in mb-6 flex items-center justify-between gap-3 rounded-2xl border border-emerald-400/25 bg-emerald-500/10 p-4">
+                            <div className="flex items-center gap-2.5">
+                                <CheckCircle2 className="h-5 w-5 shrink-0 text-emerald-400" />
+                                <p className="text-sm font-medium text-emerald-300">
+                                    {successMessage}
+                                </p>
+                            </div>
 
                             <button
                                 type="button"
                                 onClick={() => setSuccessMessage('')}
-                                className="text-lg text-emerald-700"
+                                className="rounded-lg p-1 text-emerald-300 transition-colors hover:bg-emerald-500/20"
                             >
-                                ×
+                                <X className="h-5 w-5" />
                             </button>
                         </div>
                     )}
 
                     {/* ERROR MESSAGE */}
                     {error && (
-                        <div className="mb-6 flex flex-col justify-between gap-3 rounded-xl border border-red-200 bg-red-50 p-4 sm:flex-row sm:items-center">
-                            <p className="text-sm text-red-700">{error}</p>
+                        <div className="return-fade-in mb-6 flex flex-col justify-between gap-3 rounded-2xl border border-rose-400/25 bg-rose-500/10 p-4 sm:flex-row sm:items-center">
+                            <div className="flex items-center gap-2.5">
+                                <AlertTriangle className="h-5 w-5 shrink-0 text-rose-400" />
+                                <p className="text-sm text-rose-300">{error}</p>
+                            </div>
 
                             <button
                                 type="button"
                                 onClick={() => fetchReturns(1)}
-                                className="rounded-lg bg-red-600 px-4 py-2 text-sm font-semibold text-white hover:bg-red-700"
+                                className="inline-flex items-center gap-2 rounded-xl bg-rose-500/20 border border-rose-400/30 px-4 py-2 text-sm font-semibold text-rose-200 transition-colors hover:bg-rose-500/30 active:scale-95"
                             >
+                                <RefreshCw className="h-4 w-4" />
                                 Try Again
                             </button>
                         </div>
@@ -821,86 +945,130 @@ const SupplierReturnManagement = () => {
 
                     {/* STATISTICS */}
                     <div className="mb-7 grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-4">
-                        <div className="group relative overflow-hidden rounded-2xl border border-slate-200 bg-white p-5 shadow-sm transition-all duration-300 hover:-translate-y-1 hover:shadow-xl sm:p-6">
-                            <div className="absolute left-0 top-0 h-1 w-full bg-blue-500" />
-                            <p className="text-sm font-medium text-slate-500">
-                                Total Return Records
-                            </p>
-                            <h2 className="mt-3 text-3xl font-bold text-slate-800">
-                                {stats.total}
-                            </h2>
-                        </div>
+                        <ScrollReveal
+                            delay={0}
+                            className="group relative overflow-hidden rounded-3xl border border-white/5 bg-[#212b42] p-5 transition-all duration-300 hover:-translate-y-1 hover:border-white/15 hover:bg-[#26324d] sm:p-6"
+                        >
+                            <div className="absolute left-0 top-0 h-1 w-full bg-blue-400 opacity-80" />
+                            <div className="flex items-center justify-between gap-3">
+                                <div>
+                                    <p className="text-sm font-medium text-slate-400">
+                                        Total Return Records
+                                    </p>
+                                    <h2 className="mt-2.5 text-3xl font-extrabold text-white">
+                                        <AnimatedNumber value={stats.total} />
+                                    </h2>
+                                </div>
+                                <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-blue-500/20 text-blue-300 transition-all duration-300 group-hover:scale-110 group-hover:rotate-6">
+                                    <FileText className="h-6 w-6" strokeWidth={2} />
+                                </div>
+                            </div>
+                        </ScrollReveal>
 
-                        <div className="group relative overflow-hidden rounded-2xl border border-slate-200 bg-white p-5 shadow-sm transition-all duration-300 hover:-translate-y-1 hover:shadow-xl sm:p-6">
-                            <div className="absolute left-0 top-0 h-1 w-full bg-emerald-500" />
-                            <p className="text-sm font-medium text-emerald-600">
-                                Completed (Current Page)
-                            </p>
-                            <h2 className="mt-3 text-3xl font-bold text-emerald-700">
-                                {stats.completed}
-                            </h2>
-                        </div>
+                        <ScrollReveal
+                            delay={60}
+                            className="group relative overflow-hidden rounded-3xl border border-white/5 bg-[#212b42] p-5 transition-all duration-300 hover:-translate-y-1 hover:border-white/15 hover:bg-[#26324d] sm:p-6"
+                        >
+                            <div className="absolute left-0 top-0 h-1 w-full bg-emerald-400 opacity-80" />
+                            <div className="flex items-center justify-between gap-3">
+                                <div>
+                                    <p className="text-sm font-medium text-slate-400">
+                                        Completed (Current Page)
+                                    </p>
+                                    <h2 className="mt-2.5 text-3xl font-extrabold text-emerald-400">
+                                        <AnimatedNumber value={stats.completed} />
+                                    </h2>
+                                </div>
+                                <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-emerald-500/20 text-emerald-300 transition-all duration-300 group-hover:scale-110 group-hover:rotate-6">
+                                    <CheckCircle2 className="h-6 w-6" strokeWidth={2} />
+                                </div>
+                            </div>
+                        </ScrollReveal>
 
-                        <div className="group relative overflow-hidden rounded-2xl border border-slate-200 bg-white p-5 shadow-sm transition-all duration-300 hover:-translate-y-1 hover:shadow-xl sm:p-6">
-                            <div className="absolute left-0 top-0 h-1 w-full bg-orange-500" />
-                            <p className="text-sm font-medium text-orange-600">
-                                Cancelled (Current Page)
-                            </p>
-                            <h2 className="mt-3 text-3xl font-bold text-orange-700">
-                                {stats.cancelled}
-                            </h2>
-                        </div>
+                        <ScrollReveal
+                            delay={120}
+                            className="group relative overflow-hidden rounded-3xl border border-white/5 bg-[#212b42] p-5 transition-all duration-300 hover:-translate-y-1 hover:border-white/15 hover:bg-[#26324d] sm:p-6"
+                        >
+                            <div className="absolute left-0 top-0 h-1 w-full bg-rose-400 opacity-80" />
+                            <div className="flex items-center justify-between gap-3">
+                                <div>
+                                    <p className="text-sm font-medium text-slate-400">
+                                        Cancelled (Current Page)
+                                    </p>
+                                    <h2 className="mt-2.5 text-3xl font-extrabold text-rose-400">
+                                        <AnimatedNumber value={stats.cancelled} />
+                                    </h2>
+                                </div>
+                                <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-rose-500/20 text-rose-300 transition-all duration-300 group-hover:scale-110 group-hover:rotate-6">
+                                    <XCircle className="h-6 w-6" strokeWidth={2} />
+                                </div>
+                            </div>
+                        </ScrollReveal>
 
-                        <div className="group relative overflow-hidden rounded-2xl border border-slate-200 bg-white p-5 shadow-sm transition-all duration-300 hover:-translate-y-1 hover:shadow-xl sm:p-6">
-                            <div className="absolute left-0 top-0 h-1 w-full bg-violet-500" />
-                            <p className="text-sm font-medium text-violet-600">
-                                Devices (Current Page)
-                            </p>
-                            <h2 className="mt-3 text-3xl font-bold text-violet-700">
-                                {stats.devices}
-                            </h2>
-                        </div>
+                        <ScrollReveal
+                            delay={180}
+                            className="group relative overflow-hidden rounded-3xl border border-white/5 bg-[#212b42] p-5 transition-all duration-300 hover:-translate-y-1 hover:border-white/15 hover:bg-[#26324d] sm:p-6"
+                        >
+                            <div className="absolute left-0 top-0 h-1 w-full bg-violet-400 opacity-80" />
+                            <div className="flex items-center justify-between gap-3">
+                                <div>
+                                    <p className="text-sm font-medium text-slate-400">
+                                        Devices (Current Page)
+                                    </p>
+                                    <h2 className="mt-2.5 text-3xl font-extrabold text-violet-300">
+                                        <AnimatedNumber value={stats.devices} />
+                                    </h2>
+                                </div>
+                                <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-violet-500/20 text-violet-300 transition-all duration-300 group-hover:scale-110 group-hover:rotate-6">
+                                    <Package className="h-6 w-6" strokeWidth={2} />
+                                </div>
+                            </div>
+                        </ScrollReveal>
                     </div>
 
                     {/* SUPPLIER RETURN HISTORY */}
-                    <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-                        <div className="border-b border-slate-200 p-4 sm:p-5">
+                    <ScrollReveal delay={120} className="overflow-hidden rounded-3xl border border-white/5 bg-[#212b42]">
+                        <div className="border-b border-white/5 p-4 sm:p-5">
                             <div className="mb-4 flex flex-col justify-between gap-2 sm:flex-row sm:items-center">
                                 <div>
                                     <div className="flex items-center gap-2">
-                                        <span className="h-6 w-1.5 rounded-full bg-orange-500" />
-                                        <h2 className="text-lg font-bold text-slate-800">
+                                        <span className="h-6 w-1.5 rounded-full bg-amber-400" />
+                                        <h2 className="flex items-center gap-2 text-lg font-bold text-white">
+                                            <ClipboardList className="h-5 w-5 text-amber-400" />
                                             Supplier Return History
                                         </h2>
                                     </div>
 
-                                    <p className="mt-2 text-xs text-slate-500 ml-4">
+                                    <p className="mt-1.5 text-xs text-slate-400 ml-4">
                                         View and manage all completed supplier return records.
                                     </p>
                                 </div>
 
-                                <span className="text-sm font-semibold text-slate-600">
+                                <span className="text-sm font-semibold text-amber-400">
                                     Total Records: {historyTotal}
                                 </span>
                             </div>
 
                             {/* SEARCH AND FILTERS */}
                             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
-                                <input
-                                    type="text"
-                                    value={searchTerm}
-                                    onChange={(e) => setSearchTerm(e.target.value)}
-                                    onKeyDown={(e) => {
-                                        if (e.key === 'Enter') applyFilters();
-                                    }}
-                                    placeholder="Search Return No, Supplier, Reference..."
-                                    className="w-full min-w-0 rounded-xl border border-slate-300 px-4 py-2.5 text-sm outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
-                                />
+                                <div className="group relative">
+                                    <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500 transition-all duration-300 group-focus-within:scale-110 group-focus-within:text-amber-400" />
+                                    <input
+                                        type="text"
+                                        value={searchTerm}
+                                        onChange={(e) => setSearchTerm(e.target.value)}
+                                        onKeyDown={(e) => {
+                                            if (e.key === 'Enter') applyFilters();
+                                        }}
+                                        placeholder="Search Return No, Supplier, Reference..."
+                                        className="w-full min-w-0 rounded-2xl border border-white/10 bg-[#141a2b] py-2.5 pl-10 pr-4 text-sm text-white outline-none transition placeholder:text-slate-500 focus:border-amber-400"
+                                    />
+                                </div>
 
                                 <select
                                     value={supplierFilter}
                                     onChange={(e) => setSupplierFilter(e.target.value)}
-                                    className="w-full min-w-0 rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm outline-none focus:border-blue-500"
+                                    className="w-full min-w-0 rounded-2xl border border-white/10 bg-[#141a2b] px-3 py-2.5 text-sm text-white outline-none focus:border-amber-400"
                                 >
                                     <option value="">All Suppliers</option>
 
@@ -914,7 +1082,7 @@ const SupplierReturnManagement = () => {
                                 <select
                                     value={statusFilter}
                                     onChange={(e) => setStatusFilter(e.target.value)}
-                                    className="w-full min-w-0 rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm outline-none focus:border-blue-500"
+                                    className="w-full min-w-0 rounded-2xl border border-white/10 bg-[#141a2b] px-3 py-2.5 text-sm text-white outline-none focus:border-amber-400"
                                 >
                                     <option value="">All Statuses</option>
                                     <option value="Completed">Completed</option>
@@ -922,19 +1090,21 @@ const SupplierReturnManagement = () => {
                                 </select>
 
                                 <div>
-                                    <label className="mb-1 block text-xs font-semibold text-slate-500">
+                                    <label className="mb-1 flex items-center gap-1.5 text-xs font-semibold text-slate-400">
+                                        <Calendar className="h-3.5 w-3.5 text-amber-400" />
                                         Return Date From
                                     </label>
                                     <input
                                         type="date"
                                         value={dateFrom}
                                         onChange={(e) => setDateFrom(e.target.value)}
-                                        className="w-full min-w-0 rounded-xl border border-slate-300 px-3 py-2.5 text-sm outline-none focus:border-blue-500"
+                                        className="w-full min-w-0 rounded-2xl border border-white/10 bg-[#141a2b] px-3 py-2.5 text-sm text-white outline-none focus:border-amber-400"
                                     />
                                 </div>
 
                                 <div>
-                                    <label className="mb-1 block text-xs font-semibold text-slate-500">
+                                    <label className="mb-1 flex items-center gap-1.5 text-xs font-semibold text-slate-400">
+                                        <Calendar className="h-3.5 w-3.5 text-amber-400" />
                                         Return Date To
                                     </label>
                                     <input
@@ -942,7 +1112,7 @@ const SupplierReturnManagement = () => {
                                         value={dateTo}
                                         min={dateFrom || undefined}
                                         onChange={(e) => setDateTo(e.target.value)}
-                                        className="w-full min-w-0 rounded-xl border border-slate-300 px-3 py-2.5 text-sm outline-none focus:border-blue-500"
+                                        className="w-full min-w-0 rounded-2xl border border-white/10 bg-[#141a2b] px-3 py-2.5 text-sm text-white outline-none focus:border-amber-400"
                                     />
                                 </div>
 
@@ -950,16 +1120,18 @@ const SupplierReturnManagement = () => {
                                     <button
                                         type="button"
                                         onClick={applyFilters}
-                                        className="flex-1 rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-blue-700"
+                                        className="inline-flex flex-1 items-center justify-center gap-2 rounded-2xl bg-amber-400 px-4 py-2.5 text-sm font-bold text-slate-950 transition-all duration-200 hover:-translate-y-0.5 hover:bg-amber-300 active:scale-95"
                                     >
+                                        <Search className="h-4 w-4" />
                                         Search
                                     </button>
 
                                     <button
                                         type="button"
                                         onClick={clearFilters}
-                                        className="rounded-xl border border-slate-300 px-4 py-2.5 text-sm font-semibold text-slate-600 transition hover:bg-slate-50"
+                                        className="inline-flex items-center justify-center gap-1.5 rounded-2xl border border-white/10 bg-[#141a2b] px-4 py-2.5 text-sm font-semibold text-slate-300 transition-colors hover:bg-white/5 hover:text-white active:scale-95"
                                     >
+                                        <RotateCcw className="h-4 w-4" />
                                         Clear
                                     </button>
                                 </div>
@@ -969,74 +1141,79 @@ const SupplierReturnManagement = () => {
                         {/* HISTORY TABLE */}
                         <div className="overflow-x-auto">
                             <table className="w-full min-w-[900px] text-left">
-                                <thead className="bg-slate-50">
-                                    <tr className="border-b border-slate-200">
-                                        <th className="px-5 py-4 text-xs font-bold uppercase tracking-wide text-slate-500">Return Number</th>
-                                        <th className="px-5 py-4 text-xs font-bold uppercase tracking-wide text-slate-500">Supplier</th>
-                                        <th className="px-5 py-4 text-xs font-bold uppercase tracking-wide text-slate-500">Return Date</th>
-                                        <th className="px-5 py-4 text-xs font-bold uppercase tracking-wide text-slate-500">Total Devices</th>
-                                        <th className="px-5 py-4 text-xs font-bold uppercase tracking-wide text-slate-500">Prepared By</th>
-                                        <th className="px-5 py-4 text-xs font-bold uppercase tracking-wide text-slate-500">Status</th>
-                                        <th className="px-5 py-4 text-xs font-bold uppercase tracking-wide text-slate-500">Action</th>
+                                <thead className="border-b border-white/5 bg-[#1a2236]">
+                                    <tr>
+                                        <th className="px-5 py-4 text-xs font-bold uppercase tracking-wide text-slate-400">Return Number</th>
+                                        <th className="px-5 py-4 text-xs font-bold uppercase tracking-wide text-slate-400">Supplier</th>
+                                        <th className="px-5 py-4 text-xs font-bold uppercase tracking-wide text-slate-400">Return Date</th>
+                                        <th className="px-5 py-4 text-xs font-bold uppercase tracking-wide text-slate-400">Total Devices</th>
+                                        <th className="px-5 py-4 text-xs font-bold uppercase tracking-wide text-slate-400">Prepared By</th>
+                                        <th className="px-5 py-4 text-xs font-bold uppercase tracking-wide text-slate-400">Status</th>
+                                        <th className="px-5 py-4 text-xs font-bold uppercase tracking-wide text-slate-400">Action</th>
                                     </tr>
                                 </thead>
 
-                                <tbody className="divide-y divide-slate-100">
+                                <tbody className="divide-y divide-white/5">
                                     {loading ? (
                                         <tr>
-                                            <td colSpan="7" className="px-5 py-12 text-center text-sm text-slate-500">
-                                                Loading supplier return history...
+                                            <td colSpan="7" className="px-5 py-12 text-center text-sm text-slate-400">
+                                                <Loader2 className="mx-auto mb-3 h-10 w-10 animate-spin text-amber-400" />
+                                                <p className="animate-pulse">Loading supplier return history...</p>
                                             </td>
                                         </tr>
                                     ) : returns.length === 0 ? (
                                         <tr>
                                             <td colSpan="7" className="px-5 py-12 text-center">
-                                                <p className="font-semibold text-slate-600">
+                                                <div className="group mx-auto mb-3 flex h-16 w-16 items-center justify-center rounded-2xl bg-[#141a2b] text-slate-500">
+                                                    <Undo2 className="h-9 w-9 transition-transform duration-300 group-hover:-rotate-12" />
+                                                </div>
+                                                <p className="font-semibold text-slate-200">
                                                     No supplier returns found
                                                 </p>
-                                                <p className="mt-1 text-sm text-slate-400">
+                                                <p className="mt-1 text-sm text-slate-500">
                                                     Supplier return records will appear here after a device is returned to a supplier.
                                                 </p>
                                             </td>
                                         </tr>
                                     ) : (
                                         returns.map((item) => (
-                                            <tr key={item._id} className="transition-colors hover:bg-slate-50">
+                                            <tr key={item._id} className="transition-colors hover:bg-white/5">
                                                 <td className="px-5 py-4">
-                                                    <span className="font-semibold text-blue-700">
+                                                    <span className="font-mono font-bold text-amber-400">
                                                         {item.returnNumber || 'N/A'}
                                                     </span>
 
                                                     {item.referenceNumber && (
-                                                        <p className="mt-1 text-xs text-slate-400">
+                                                        <p className="mt-1 text-xs text-slate-500">
                                                             Ref: {item.referenceNumber}
                                                         </p>
                                                     )}
                                                 </td>
 
                                                 <td className="px-5 py-4">
-                                                    <p className="font-semibold text-slate-800">
+                                                    <p className="flex items-center gap-1.5 font-semibold text-white">
+                                                        <Building2 className="h-4 w-4 shrink-0 text-blue-400" />
                                                         {item.supplierDetails?.companyName ||
                                                             item.supplier?.companyName ||
                                                             'N/A'}
                                                     </p>
-                                                    <p className="mt-1 text-xs text-slate-500">
+                                                    <p className="mt-1 text-xs text-slate-400">
                                                         {item.supplierDetails?.phone ||
                                                             item.supplier?.phone || ''}
                                                     </p>
                                                 </td>
 
-                                                <td className="px-5 py-4 text-sm text-slate-600">
+                                                <td className="px-5 py-4 text-sm text-slate-300">
                                                     {formatDate(item.returnDate)}
                                                 </td>
 
                                                 <td className="px-5 py-4">
-                                                    <span className="font-semibold text-slate-800">
+                                                    <span className="font-bold text-white">
                                                         {item.totalItems || 0}
                                                     </span>
                                                 </td>
 
-                                                <td className="px-5 py-4 text-sm text-slate-600">
+                                                <td className="px-5 py-4 text-sm text-slate-300">
                                                     {item.preparedBy?.name ||
                                                         item.preparedBy?.email || 'N/A'}
                                                 </td>
@@ -1051,8 +1228,9 @@ const SupplierReturnManagement = () => {
                                                     <button
                                                         type="button"
                                                         onClick={() => handleViewDetails(item._id)}
-                                                        className="whitespace-nowrap rounded-lg border border-blue-200 px-3 py-2 text-xs font-semibold text-blue-700 transition-colors hover:bg-blue-50"
+                                                        className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-xl border border-amber-400/25 bg-amber-500/10 px-3 py-2 text-xs font-semibold text-amber-300 transition-all duration-200 hover:-translate-y-0.5 hover:bg-amber-500/20 active:scale-95"
                                                     >
+                                                        <Eye className="h-4 w-4" />
                                                         View Details
                                                     </button>
                                                 </td>
@@ -1064,9 +1242,9 @@ const SupplierReturnManagement = () => {
                         </div>
 
                         {/* HISTORY PAGINATION */}
-                        <div className="flex flex-col justify-between gap-3 border-t border-slate-200 px-4 py-4 sm:flex-row sm:items-center sm:px-5">
-                            <p className="text-sm text-slate-500">
-                                Page {currentPage} of {totalPages}
+                        <div className="flex flex-col justify-between gap-3 border-t border-white/5 bg-[#1a2236]/60 px-4 py-4 sm:flex-row sm:items-center sm:px-5">
+                            <p className="text-sm text-slate-400">
+                                Page <span className="font-bold text-white">{currentPage}</span> of <span className="font-bold text-white">{totalPages}</span>
                             </p>
 
                             <div className="flex gap-2">
@@ -1074,8 +1252,9 @@ const SupplierReturnManagement = () => {
                                     type="button"
                                     disabled={currentPage <= 1 || loading}
                                     onClick={() => fetchReturns(currentPage - 1)}
-                                    className="rounded-xl border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-600 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
+                                    className="inline-flex items-center gap-1.5 rounded-xl border border-white/10 bg-[#141a2b] px-4 py-2 text-sm font-semibold text-slate-300 transition hover:bg-white/5 hover:text-white active:scale-95 disabled:cursor-not-allowed disabled:opacity-40"
                                 >
+                                    <ChevronLeft className="h-4 w-4" />
                                     Previous
                                 </button>
 
@@ -1083,30 +1262,31 @@ const SupplierReturnManagement = () => {
                                     type="button"
                                     disabled={currentPage >= totalPages || loading}
                                     onClick={() => fetchReturns(currentPage + 1)}
-                                    className="rounded-xl border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-600 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
+                                    className="inline-flex items-center gap-1.5 rounded-xl border border-white/10 bg-[#141a2b] px-4 py-2 text-sm font-semibold text-slate-300 transition hover:bg-white/5 hover:text-white active:scale-95 disabled:cursor-not-allowed disabled:opacity-40"
                                 >
                                     Next
+                                    <ChevronRight className="h-4 w-4" />
                                 </button>
                             </div>
                         </div>
-                    </div>
+                    </ScrollReveal>
 
                     {/* CREATE SUPPLIER RETURN FORM - INLINE PAGE SECTION */}
                     {showCreateModal && (
-                        <div className="mt-7 w-full overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+                        <div className="return-fade-in mt-7 w-full overflow-hidden rounded-3xl border border-white/10 bg-[#212b42] shadow-xl">
 
                             {/* FORM HEADER */}
-                            <div className="flex flex-col justify-between gap-3 border-b border-slate-200 bg-gradient-to-r from-blue-50 via-white to-blue-50 p-5 sm:flex-row sm:items-center sm:p-6">
+                            <div className="flex flex-col justify-between gap-3 border-b border-white/5 bg-[#1a2236] p-5 sm:flex-row sm:items-center sm:p-6">
                                 <div>
-                                    <p className="text-[11px] font-extrabold uppercase tracking-[0.2em] text-blue-700">
+                                    <p className="text-[11px] font-extrabold uppercase tracking-[0.2em] text-amber-400">
                                         UMC IT INVENTORY
                                     </p>
 
-                                    <h2 className="mt-1 text-2xl font-extrabold tracking-tight text-slate-900">
+                                    <h2 className="mt-1 text-2xl font-extrabold tracking-tight text-white">
                                         Create Supplier Return
                                     </h2>
 
-                                    <p className="mt-1 text-sm text-slate-500">
+                                    <p className="mt-1 text-sm text-slate-400">
                                         Search product, select devices and confirm return.
                                     </p>
                                 </div>
@@ -1115,70 +1295,86 @@ const SupplierReturnManagement = () => {
                                     type="button"
                                     onClick={closeCreateModal}
                                     disabled={submitting}
-                                    className="self-start rounded-xl border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-600 transition hover:bg-slate-100 sm:self-center"
+                                    className="inline-flex items-center gap-1.5 self-start rounded-xl border border-white/10 bg-[#141a2b] px-4 py-2 text-sm font-semibold text-slate-300 transition hover:bg-white/5 hover:text-white sm:self-center"
                                 >
-                                    Close Form ×
+                                    <X className="h-4 w-4" />
+                                    Close Form
                                 </button>
                             </div>
 
                             <form onSubmit={handleCreateReturn}>
-                                <div className="space-y-5 bg-slate-50/80 p-4 sm:p-6">
+                                <div className="space-y-5 p-4 sm:p-6">
 
                                     {/* PRODUCT SEARCH */}
-                                    <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
+                                    <section className="rounded-2xl border border-white/5 bg-[#1a2236] p-5 sm:p-6">
                                         <div className="mb-5 flex items-center gap-3">
-                                            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-blue-50 text-sm font-extrabold text-blue-700">
+                                            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-blue-500/20 text-sm font-extrabold text-blue-300">
                                                 01
                                             </span>
 
-                                            <h3 className="text-sm font-extrabold uppercase tracking-wide text-slate-800">
+                                            <h3 className="text-sm font-extrabold uppercase tracking-wide text-white">
                                                 Search Product
                                             </h3>
                                         </div>
 
-                                        <label className="mb-1.5 block text-sm font-semibold text-slate-600">
+                                        <label className="mb-1.5 block text-sm font-semibold text-slate-300">
                                             SKU / Product Code / Serial Number *
                                         </label>
 
                                         <div className="flex flex-col gap-2 sm:flex-row">
-                                            <input
-                                                type="text"
-                                                value={skuSearch}
-                                                onChange={(e) => setSkuSearch(e.target.value)}
-                                                onKeyDown={(e) => {
-                                                    if (e.key === 'Enter') {
-                                                        e.preventDefault();
-                                                        handleSkuSearch();
-                                                    }
-                                                }}
-                                                placeholder="Enter or scan SKU / Product Code / Serial Number..."
-                                                className="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm outline-none focus:border-blue-500"
-                                            />
+                                            <div className="group relative w-full">
+                                                <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500 transition-all duration-300 group-focus-within:scale-110 group-focus-within:text-amber-400" />
+                                                <input
+                                                    type="text"
+                                                    value={skuSearch}
+                                                    onChange={(e) => setSkuSearch(e.target.value)}
+                                                    onKeyDown={(e) => {
+                                                        if (e.key === 'Enter') {
+                                                            e.preventDefault();
+                                                            handleSkuSearch();
+                                                        }
+                                                    }}
+                                                    placeholder="Enter or scan SKU / Product Code / Serial Number..."
+                                                    className="w-full rounded-2xl border border-white/10 bg-[#141a2b] py-2.5 pl-10 pr-3 text-sm text-white outline-none placeholder:text-slate-500 focus:border-amber-400"
+                                                />
+                                            </div>
 
                                             <button
                                                 type="button"
                                                 onClick={handleSkuSearch}
                                                 disabled={deviceLoading}
-                                                className="rounded-xl bg-blue-600 px-6 py-2.5 text-sm font-semibold text-white transition hover:bg-blue-700 disabled:opacity-50"
+                                                className="inline-flex shrink-0 items-center justify-center gap-2 rounded-2xl bg-amber-400 px-6 py-2.5 text-sm font-bold text-slate-950 transition hover:bg-amber-300 active:scale-95 disabled:opacity-50"
                                             >
-                                                {deviceLoading ? 'Searching...' : 'Search Product'}
+                                                {deviceLoading ? (
+                                                    <>
+                                                        <Loader2 className="h-4 w-4 animate-spin" />
+                                                        Searching...
+                                                    </>
+                                                ) : (
+                                                    <>
+                                                        <Search className="h-4 w-4" />
+                                                        Search Product
+                                                    </>
+                                                )}
                                             </button>
                                         </div>
 
                                         {deviceError && (
-                                            <div className="mt-3 rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700">
+                                            <div className="mt-3 flex items-center gap-2 rounded-xl border border-rose-400/25 bg-rose-500/10 p-3 text-sm text-rose-300">
+                                                <AlertTriangle className="h-4 w-4 shrink-0" />
                                                 {deviceError}
                                             </div>
                                         )}
 
                                         {selectedProduct && (
-                                            <div className="mt-4 rounded-xl border border-blue-200 bg-blue-50/70 p-4">
+                                            <div className="return-fade-in mt-4 rounded-2xl border border-amber-400/20 bg-[#141a2b] p-4">
                                                 <div className="mb-3 flex items-center justify-between gap-2">
-                                                    <h4 className="font-bold text-slate-800">
+                                                    <h4 className="font-bold text-white">
                                                         Product Information
                                                     </h4>
 
-                                                    <span className="rounded-full bg-emerald-100 px-3 py-1 text-xs font-bold text-emerald-700">
+                                                    <span className="inline-flex items-center gap-1 rounded-full border border-emerald-400/25 bg-emerald-500/15 px-3 py-1 text-xs font-bold text-emerald-300">
+                                                        <CheckCircle2 className="h-3.5 w-3.5" />
                                                         Product Found
                                                     </span>
                                                 </div>
@@ -1186,42 +1382,42 @@ const SupplierReturnManagement = () => {
                                                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
                                                     <div>
                                                         <p className="text-xs text-slate-500">Product Name</p>
-                                                        <p className="font-semibold text-slate-800">
+                                                        <p className="font-semibold text-white">
                                                             {selectedProduct.name || 'N/A'}
                                                         </p>
                                                     </div>
 
                                                     <div>
                                                         <p className="text-xs text-slate-500">SKU / Product Code</p>
-                                                        <p className="font-semibold text-blue-700">
+                                                        <p className="font-mono font-semibold text-amber-400">
                                                             {selectedProduct.sku || 'N/A'}
                                                         </p>
                                                     </div>
 
                                                     <div>
                                                         <p className="text-xs text-slate-500">Brand</p>
-                                                        <p className="font-semibold text-slate-800">
+                                                        <p className="font-semibold text-slate-200">
                                                             {selectedProduct.brand || 'N/A'}
                                                         </p>
                                                     </div>
 
                                                     <div>
                                                         <p className="text-xs text-slate-500">Model</p>
-                                                        <p className="font-semibold text-slate-800">
+                                                        <p className="font-semibold text-slate-200">
                                                             {selectedProduct.model || 'N/A'}
                                                         </p>
                                                     </div>
 
                                                     <div>
                                                         <p className="text-xs text-slate-500">Category</p>
-                                                        <p className="font-semibold text-slate-800">
+                                                        <p className="font-semibold text-slate-200">
                                                             {selectedProduct.category || 'N/A'}
                                                         </p>
                                                     </div>
 
                                                     <div>
                                                         <p className="text-xs text-slate-500">Supplier Name</p>
-                                                        <p className="font-bold text-violet-700">
+                                                        <p className="font-bold text-violet-300">
                                                             {selectedSupplier?.companyName ||
                                                                 selectedProduct.supplierName || 'N/A'}
                                                         </p>
@@ -1233,67 +1429,68 @@ const SupplierReturnManagement = () => {
 
                                     {/* DEVICE SELECTION */}
                                     {selectedProduct && (
-                                        <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
+                                        <section className="return-fade-in rounded-2xl border border-white/5 bg-[#1a2236] p-5 sm:p-6">
                                             <div className="mb-4 flex flex-col justify-between gap-2 sm:flex-row sm:items-center">
                                                 <div>
                                                     <div className="flex items-center gap-3">
-                                                        <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-violet-50 text-sm font-extrabold text-violet-700">
+                                                        <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-violet-500/20 text-sm font-extrabold text-violet-300">
                                                             02
                                                         </span>
 
-                                                        <h3 className="text-sm font-extrabold uppercase tracking-wide text-slate-800">
+                                                        <h3 className="text-sm font-extrabold uppercase tracking-wide text-white">
                                                             Select Devices
                                                         </h3>
                                                     </div>
 
-                                                    <p className="mt-1 text-sm text-slate-500">
+                                                    <p className="mt-1 text-sm text-slate-400">
                                                         Select the individual devices you want to return.
                                                     </p>
                                                 </div>
 
-                                                <span className="rounded-xl border border-blue-100 bg-blue-50 px-4 py-2.5 text-sm font-extrabold text-blue-800 shadow-sm">
+                                                <span className="rounded-xl border border-amber-400/20 bg-amber-500/10 px-4 py-2.5 text-sm font-extrabold text-amber-300">
                                                     Selected: {selectedCount}
                                                 </span>
                                             </div>
 
-                                            <div className="mb-3 flex flex-wrap gap-3 text-xs text-slate-500">
+                                            <div className="mb-3 flex flex-wrap gap-3 text-xs text-slate-400">
                                                 <span className="flex items-center gap-1.5">
-                                                    <span className="h-2.5 w-2.5 rounded-full bg-emerald-500" />
+                                                    <span className="h-2.5 w-2.5 rounded-full bg-emerald-400" />
                                                     Available
                                                 </span>
 
                                                 <span className="flex items-center gap-1.5">
-                                                    <span className="h-2.5 w-2.5 rounded-full bg-blue-500" />
+                                                    <span className="h-2.5 w-2.5 rounded-full bg-blue-400" />
                                                     Assigned
                                                 </span>
                                             </div>
 
-                                            <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white shadow-sm">
+                                            <div className="overflow-x-auto rounded-2xl border border-white/5 bg-[#141a2b]">
                                                 <table className="w-full min-w-[750px] text-left">
-                                                    <thead className="bg-slate-50">
-                                                        <tr className="border-b border-slate-200">
-                                                            <th className="px-4 py-3 text-xs font-bold uppercase text-slate-500">
+                                                    <thead className="border-b border-white/5 bg-[#212b42]/70">
+                                                        <tr>
+                                                            <th className="px-4 py-3 text-xs font-bold uppercase text-slate-400">
                                                                 Select
                                                             </th>
-                                                            <th className="px-4 py-3 text-xs font-bold uppercase text-slate-500">
+                                                            <th className="px-4 py-3 text-xs font-bold uppercase text-slate-400">
                                                                 Unit Code
                                                             </th>
-                                                            <th className="px-4 py-3 text-xs font-bold uppercase text-slate-500">
+                                                            <th className="px-4 py-3 text-xs font-bold uppercase text-slate-400">
                                                                 Serial Number
                                                             </th>
-                                                            <th className="px-4 py-3 text-xs font-bold uppercase text-slate-500">
+                                                            <th className="px-4 py-3 text-xs font-bold uppercase text-slate-400">
                                                                 Asset ID
                                                             </th>
-                                                            <th className="px-4 py-3 text-xs font-bold uppercase text-slate-500">
+                                                            <th className="px-4 py-3 text-xs font-bold uppercase text-slate-400">
                                                                 Status
                                                             </th>
                                                         </tr>
                                                     </thead>
 
-                                                    <tbody className="divide-y divide-slate-100">
+                                                    <tbody className="divide-y divide-white/5">
                                                         {deviceLoading ? (
                                                             <tr>
-                                                                <td colSpan="5" className="px-4 py-10 text-center text-sm text-slate-500">
+                                                                <td colSpan="5" className="px-4 py-10 text-center text-sm text-slate-400">
+                                                                    <Loader2 className="mx-auto mb-2 h-8 w-8 animate-spin text-amber-400" />
                                                                     Loading eligible devices...
                                                                 </td>
                                                             </tr>
@@ -1307,26 +1504,26 @@ const SupplierReturnManagement = () => {
                                                             stockUnits.map((unit) => (
                                                                 <tr
                                                                     key={unit._id}
-                                                                    className="transition-colors hover:bg-blue-50/60"
+                                                                    className="transition-colors hover:bg-white/5"
                                                                 >
                                                                     <td className="px-4 py-3">
                                                                         <input
                                                                             type="checkbox"
                                                                             checked={selectedUnitIds.includes(unit._id)}
                                                                             onChange={() => toggleDeviceSelection(unit._id)}
-                                                                            className="h-4 w-4 cursor-pointer accent-blue-600"
+                                                                            className="h-4 w-4 cursor-pointer accent-amber-400"
                                                                         />
                                                                     </td>
 
-                                                                    <td className="px-4 py-3 text-xs font-semibold text-blue-700">
+                                                                    <td className="px-4 py-3 font-mono text-xs font-semibold text-amber-400">
                                                                         {unit.unitCode || 'N/A'}
                                                                     </td>
 
-                                                                    <td className="px-4 py-3 text-sm text-slate-600">
+                                                                    <td className="px-4 py-3 text-sm text-slate-300">
                                                                         {unit.serialNumber || 'N/A'}
                                                                     </td>
 
-                                                                    <td className="px-4 py-3 text-sm text-slate-600">
+                                                                    <td className="px-4 py-3 text-sm text-slate-300">
                                                                         {unit.asset?.assetId || 'Not Assigned'}
                                                                     </td>
 
@@ -1345,20 +1542,20 @@ const SupplierReturnManagement = () => {
                                     )}
 
                                     {/* RETURN INFORMATION */}
-                                    <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
+                                    <section className="rounded-2xl border border-white/5 bg-[#1a2236] p-5 sm:p-6">
                                         <div className="mb-5 flex items-center gap-3">
-                                            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-orange-50 text-sm font-extrabold text-orange-700">
+                                            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-amber-500/20 text-sm font-extrabold text-amber-300">
                                                 03
                                             </span>
 
-                                            <h3 className="text-sm font-extrabold uppercase tracking-wide text-slate-800">
+                                            <h3 className="text-sm font-extrabold uppercase tracking-wide text-white">
                                                 Return Information
                                             </h3>
                                         </div>
 
                                         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                                             <div>
-                                                <label className="mb-1.5 block text-sm font-semibold text-slate-600">
+                                                <label className="mb-1.5 block text-sm font-semibold text-slate-300">
                                                     Return Date *
                                                 </label>
 
@@ -1367,12 +1564,12 @@ const SupplierReturnManagement = () => {
                                                     value={returnDate}
                                                     onChange={(e) => setReturnDate(e.target.value)}
                                                     required
-                                                    className="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm outline-none focus:border-blue-500"
+                                                    className="w-full rounded-2xl border border-white/10 bg-[#141a2b] px-3 py-2.5 text-sm text-white outline-none focus:border-amber-400"
                                                 />
                                             </div>
 
                                             <div>
-                                                <label className="mb-1.5 block text-sm font-semibold text-slate-600">
+                                                <label className="mb-1.5 block text-sm font-semibold text-slate-300">
                                                     Return Reason *
                                                 </label>
 
@@ -1380,7 +1577,7 @@ const SupplierReturnManagement = () => {
                                                     value={returnReason}
                                                     onChange={(e) => setReturnReason(e.target.value)}
                                                     required
-                                                    className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm outline-none focus:border-blue-500"
+                                                    className="w-full rounded-2xl border border-white/10 bg-[#141a2b] px-3 py-2.5 text-sm text-white outline-none focus:border-amber-400"
                                                 >
                                                     <option value="">Select Return Reason</option>
                                                     <option value="Defective Product">Defective Product</option>
@@ -1393,7 +1590,7 @@ const SupplierReturnManagement = () => {
                                             </div>
 
                                             <div className="sm:col-span-2">
-                                                <label className="mb-1.5 block text-sm font-semibold text-slate-600">
+                                                <label className="mb-1.5 block text-sm font-semibold text-slate-300">
                                                     Additional Notes (Optional)
                                                 </label>
 
@@ -1402,7 +1599,7 @@ const SupplierReturnManagement = () => {
                                                     onChange={(e) => setNotes(e.target.value)}
                                                     rows="3"
                                                     placeholder="Write any additional information..."
-                                                    className="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm outline-none focus:border-blue-500"
+                                                    className="w-full rounded-2xl border border-white/10 bg-[#141a2b] px-3 py-2.5 text-sm text-white outline-none placeholder:text-slate-500 focus:border-amber-400"
                                                 />
                                             </div>
                                         </div>
@@ -1410,16 +1607,17 @@ const SupplierReturnManagement = () => {
 
                                     {/* FORM ERROR */}
                                     {formError && (
-                                        <div className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700">
+                                        <div className="flex items-center gap-2 rounded-xl border border-rose-400/25 bg-rose-500/10 p-3 text-sm text-rose-300">
+                                            <AlertTriangle className="h-4 w-4 shrink-0" />
                                             {formError}
                                         </div>
                                     )}
                                 </div>
 
                                 {/* FORM FOOTER */}
-                                <div className="flex flex-col-reverse justify-between gap-3 border-t border-slate-200 bg-white p-5 sm:flex-row sm:items-center">
-                                    <p className="text-sm font-semibold text-slate-600">
-                                        Selected Devices: <span className="text-blue-700">{selectedCount}</span>
+                                <div className="flex flex-col-reverse justify-between gap-3 border-t border-white/5 bg-[#1a2236] p-5 sm:flex-row sm:items-center">
+                                    <p className="text-sm font-semibold text-slate-300">
+                                        Selected Devices: <span className="text-amber-400">{selectedCount}</span>
                                     </p>
 
                                     <div className="flex flex-col gap-2 sm:flex-row">
@@ -1427,7 +1625,7 @@ const SupplierReturnManagement = () => {
                                             type="button"
                                             onClick={closeCreateModal}
                                             disabled={submitting}
-                                            className="rounded-xl border border-slate-200 px-5 py-3 text-sm font-bold text-slate-600 transition hover:bg-slate-50 disabled:opacity-50"
+                                            className="rounded-2xl border border-white/10 bg-[#141a2b] px-5 py-3 text-sm font-bold text-slate-300 transition hover:bg-white/5 hover:text-white active:scale-95 disabled:opacity-50"
                                         >
                                             Cancel
                                         </button>
@@ -1435,11 +1633,19 @@ const SupplierReturnManagement = () => {
                                         <button
                                             type="submit"
                                             disabled={submitting || !selectedProduct || selectedCount === 0}
-                                            className="rounded-xl bg-gradient-to-r from-blue-600 to-blue-700 px-6 py-3 text-sm font-bold text-white shadow-lg shadow-blue-600/20 transition hover:from-blue-700 hover:to-blue-800 disabled:cursor-not-allowed disabled:opacity-50"
+                                            className="inline-flex items-center justify-center gap-2 rounded-2xl bg-amber-400 px-6 py-3 text-sm font-extrabold text-slate-950 shadow-lg shadow-amber-400/15 transition-all duration-200 hover:-translate-y-0.5 hover:bg-amber-300 active:scale-95 disabled:cursor-not-allowed disabled:opacity-50"
                                         >
-                                            {submitting
-                                                ? 'Processing Return...'
-                                                : `Confirm Return (${selectedCount})`}
+                                            {submitting ? (
+                                                <>
+                                                    <Loader2 className="h-4 w-4 animate-spin" />
+                                                    Processing Return...
+                                                </>
+                                            ) : (
+                                                <>
+                                                    <CheckCircle2 className="h-4 w-4" />
+                                                    Confirm Return ({selectedCount})
+                                                </>
+                                            )}
                                         </button>
                                     </div>
                                 </div>
@@ -1452,21 +1658,21 @@ const SupplierReturnManagement = () => {
             {/* SUPPLIER RETURN DETAILS MODAL */}
             {selectedReturn && (
                 <div
-                    className="fixed inset-0 z-[110] flex items-center justify-center bg-slate-950/60 p-3 sm:p-5"
+                    className="fixed inset-0 z-[110] flex items-center justify-center bg-slate-950/75 p-3 backdrop-blur-sm sm:p-5"
                     onClick={closeDetailsModal}
                 >
                     <div
-                        className="max-h-[92vh] w-full max-w-5xl overflow-y-auto rounded-2xl bg-white shadow-2xl"
+                        className="return-fade-in max-h-[92vh] w-full max-w-5xl overflow-y-auto rounded-3xl border border-white/10 bg-[#212b42] text-white shadow-2xl"
                         onClick={(e) => e.stopPropagation()}
                     >
                         {/* DETAILS HEADER */}
-                        <div className="flex flex-col justify-between gap-3 border-b border-slate-200 p-5 sm:flex-row sm:items-center">
+                        <div className="flex flex-col justify-between gap-3 border-b border-white/5 bg-[#1a2236] p-5 sm:flex-row sm:items-center">
                             <div>
-                                <p className="text-xs font-bold uppercase tracking-wider text-blue-600">
+                                <p className="text-xs font-bold uppercase tracking-wider text-amber-400">
                                     UMC IT INVENTORY
                                 </p>
 
-                                <h2 className="mt-1 text-xl font-bold text-slate-800">
+                                <h2 className="mt-1 text-xl font-extrabold text-white">
                                     Supplier Return Details
                                 </h2>
                             </div>
@@ -1476,8 +1682,9 @@ const SupplierReturnManagement = () => {
                                     <button
                                         type="button"
                                         onClick={handlePrintReturn}
-                                        className="rounded-xl bg-blue-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-blue-700"
+                                        className="inline-flex items-center gap-2 rounded-xl bg-amber-400 px-4 py-2 text-sm font-bold text-slate-950 transition hover:bg-amber-300 active:scale-95"
                                     >
+                                        <Printer className="h-4 w-4" />
                                         Print Document
                                     </button>
                                 )}
@@ -1485,19 +1692,21 @@ const SupplierReturnManagement = () => {
                                 <button
                                     type="button"
                                     onClick={closeDetailsModal}
-                                    className="rounded-xl border border-slate-300 px-3 py-2 text-xl text-slate-500 transition hover:bg-slate-100"
+                                    className="rounded-xl bg-white/5 p-2 text-slate-300 transition-all duration-200 hover:bg-rose-500/20 hover:text-rose-300 hover:rotate-90"
                                 >
-                                    ×
+                                    <X className="h-5 w-5" />
                                 </button>
                             </div>
                         </div>
 
                         {detailsLoading ? (
-                            <div className="px-5 py-16 text-center text-sm text-slate-500">
-                                Loading return details...
+                            <div className="px-5 py-16 text-center text-sm text-slate-400">
+                                <Loader2 className="mx-auto mb-3 h-10 w-10 animate-spin text-amber-400" />
+                                <p className="animate-pulse">Loading return details...</p>
                             </div>
                         ) : detailsError ? (
-                            <div className="m-5 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">
+                            <div className="m-5 flex items-center gap-2 rounded-xl border border-rose-400/25 bg-rose-500/10 p-4 text-sm text-rose-300">
+                                <AlertTriangle className="h-5 w-5 shrink-0" />
                                 {detailsError}
                             </div>
                         ) : returnDetails && (
@@ -1506,11 +1715,11 @@ const SupplierReturnManagement = () => {
                                 <section>
                                     <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
                                         <div>
-                                            <p className="text-xs font-semibold uppercase text-slate-500">
+                                            <p className="text-xs font-semibold uppercase text-slate-400">
                                                 Return Number
                                             </p>
 
-                                            <h3 className="mt-1 text-xl font-bold text-blue-700">
+                                            <h3 className="mt-1 font-mono text-xl font-bold text-amber-400">
                                                 {returnDetails.returnNumber || 'N/A'}
                                             </h3>
                                         </div>
@@ -1521,47 +1730,47 @@ const SupplierReturnManagement = () => {
                                     </div>
 
                                     <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                                        <div className="rounded-xl bg-slate-50 p-4">
+                                        <div className="rounded-2xl border border-white/5 bg-[#141a2b] p-4">
                                             <p className="text-xs text-slate-500">Supplier</p>
-                                            <p className="mt-1 font-semibold text-slate-800">
+                                            <p className="mt-1 font-semibold text-white">
                                                 {returnDetails.supplierDetails?.companyName ||
                                                     returnDetails.supplier?.companyName || 'N/A'}
                                             </p>
                                         </div>
 
-                                        <div className="rounded-xl bg-slate-50 p-4">
+                                        <div className="rounded-2xl border border-white/5 bg-[#141a2b] p-4">
                                             <p className="text-xs text-slate-500">Contact Person</p>
-                                            <p className="mt-1 font-semibold text-slate-800">
+                                            <p className="mt-1 font-semibold text-white">
                                                 {returnDetails.supplierDetails?.contactPerson ||
                                                     returnDetails.supplier?.contactPerson || 'N/A'}
                                             </p>
                                         </div>
 
-                                        <div className="rounded-xl bg-slate-50 p-4">
+                                        <div className="rounded-2xl border border-white/5 bg-[#141a2b] p-4">
                                             <p className="text-xs text-slate-500">Supplier Phone</p>
-                                            <p className="mt-1 font-semibold text-slate-800">
+                                            <p className="mt-1 font-semibold text-white">
                                                 {returnDetails.supplierDetails?.phone ||
                                                     returnDetails.supplier?.phone || 'N/A'}
                                             </p>
                                         </div>
 
-                                        <div className="rounded-xl bg-slate-50 p-4">
+                                        <div className="rounded-2xl border border-white/5 bg-[#141a2b] p-4">
                                             <p className="text-xs text-slate-500">Return Date</p>
-                                            <p className="mt-1 font-semibold text-slate-800">
+                                            <p className="mt-1 font-semibold text-white">
                                                 {formatDate(returnDetails.returnDate)}
                                             </p>
                                         </div>
 
-                                        <div className="rounded-xl bg-slate-50 p-4">
+                                        <div className="rounded-2xl border border-white/5 bg-[#141a2b] p-4">
                                             <p className="text-xs text-slate-500">Total Devices</p>
-                                            <p className="mt-1 font-semibold text-slate-800">
+                                            <p className="mt-1 font-semibold text-white">
                                                 {returnDetails.totalItems || 0}
                                             </p>
                                         </div>
 
-                                        <div className="rounded-xl bg-slate-50 p-4">
+                                        <div className="rounded-2xl border border-white/5 bg-[#141a2b] p-4">
                                             <p className="text-xs text-slate-500">Return Reason</p>
-                                            <p className="mt-1 font-semibold text-slate-800">
+                                            <p className="mt-1 font-semibold text-white">
                                                 {returnDetails.returnReason || 'N/A'}
                                             </p>
                                         </div>
@@ -1569,61 +1778,61 @@ const SupplierReturnManagement = () => {
                                 </section>
 
                                 {/* RETURNED DEVICE TABLE */}
-                                <section className="border-t border-slate-200 pt-5">
+                                <section className="border-t border-white/5 pt-5">
                                     <div className="mb-4 flex items-center gap-2">
-                                        <span className="h-5 w-1.5 rounded-full bg-orange-500" />
-                                        <h3 className="text-sm font-bold uppercase tracking-wide text-slate-700">
+                                        <span className="h-5 w-1.5 rounded-full bg-amber-400" />
+                                        <h3 className="text-sm font-bold uppercase tracking-wide text-white">
                                             Returned Device Details
                                         </h3>
                                     </div>
 
-                                    <div className="overflow-x-auto rounded-xl border border-slate-200">
+                                    <div className="overflow-x-auto rounded-2xl border border-white/5">
                                         <table className="w-full min-w-[900px] text-left">
-                                            <thead className="bg-slate-50">
-                                                <tr className="border-b border-slate-200">
-                                                    <th className="px-4 py-3 text-xs font-bold uppercase text-slate-500">Product</th>
-                                                    <th className="px-4 py-3 text-xs font-bold uppercase text-slate-500">SKU</th>
-                                                    <th className="px-4 py-3 text-xs font-bold uppercase text-slate-500">Unit Code</th>
-                                                    <th className="px-4 py-3 text-xs font-bold uppercase text-slate-500">Serial Number</th>
-                                                    <th className="px-4 py-3 text-xs font-bold uppercase text-slate-500">Asset ID</th>
-                                                    <th className="px-4 py-3 text-xs font-bold uppercase text-slate-500">Previous Department</th>
-                                                    <th className="px-4 py-3 text-xs font-bold uppercase text-slate-500">Previous Room</th>
+                                            <thead className="bg-[#1a2236]">
+                                                <tr>
+                                                    <th className="px-4 py-3 text-xs font-bold uppercase text-slate-400">Product</th>
+                                                    <th className="px-4 py-3 text-xs font-bold uppercase text-slate-400">SKU</th>
+                                                    <th className="px-4 py-3 text-xs font-bold uppercase text-slate-400">Unit Code</th>
+                                                    <th className="px-4 py-3 text-xs font-bold uppercase text-slate-400">Serial Number</th>
+                                                    <th className="px-4 py-3 text-xs font-bold uppercase text-slate-400">Asset ID</th>
+                                                    <th className="px-4 py-3 text-xs font-bold uppercase text-slate-400">Previous Department</th>
+                                                    <th className="px-4 py-3 text-xs font-bold uppercase text-slate-400">Previous Room</th>
                                                 </tr>
                                             </thead>
 
-                                            <tbody className="divide-y divide-slate-100">
+                                            <tbody className="divide-y divide-white/5 bg-[#141a2b]/60">
                                                 {returnDetails.items?.length ? (
                                                     returnDetails.items.map((item) => {
                                                         const product = item.productDetails || {};
                                                         const previous = item.previousAssignment || {};
 
                                                         return (
-                                                            <tr key={item._id} className="transition-colors hover:bg-slate-50">
-                                                                <td className="px-4 py-3 text-sm font-semibold text-slate-800">
+                                                            <tr key={item._id} className="transition-colors hover:bg-white/5">
+                                                                <td className="px-4 py-3 text-sm font-semibold text-white">
                                                                     {product.name || item.stockItem?.name || 'N/A'}
                                                                 </td>
 
-                                                                <td className="px-4 py-3 text-sm text-slate-600">
+                                                                <td className="px-4 py-3 text-sm text-slate-300">
                                                                     {product.sku || item.stockItem?.sku || 'N/A'}
                                                                 </td>
 
-                                                                <td className="px-4 py-3 text-xs font-semibold text-blue-700">
+                                                                <td className="px-4 py-3 font-mono text-xs font-semibold text-amber-400">
                                                                     {product.unitCode || item.stockUnit?.unitCode || 'N/A'}
                                                                 </td>
 
-                                                                <td className="px-4 py-3 text-sm text-slate-600">
+                                                                <td className="px-4 py-3 text-sm text-slate-300">
                                                                     {product.serialNumber || item.stockUnit?.serialNumber || 'N/A'}
                                                                 </td>
 
-                                                                <td className="px-4 py-3 text-sm text-slate-600">
+                                                                <td className="px-4 py-3 text-sm text-slate-300">
                                                                     {product.assetId || item.asset?.assetId || 'N/A'}
                                                                 </td>
 
-                                                                <td className="px-4 py-3 text-sm text-slate-600">
+                                                                <td className="px-4 py-3 text-sm text-slate-300">
                                                                     {previous.departmentName || getRelationName(previous.department)}
                                                                 </td>
 
-                                                                <td className="px-4 py-3 text-sm text-slate-600">
+                                                                <td className="px-4 py-3 text-sm text-slate-300">
                                                                     {previous.roomName || getRelationName(previous.room)}
                                                                 </td>
                                                             </tr>
@@ -1642,24 +1851,24 @@ const SupplierReturnManagement = () => {
                                 </section>
 
                                 {/* RETURN NOTES */}
-                                <section className="grid grid-cols-1 gap-4 border-t border-slate-200 pt-5 sm:grid-cols-2">
-                                    <div className="rounded-xl bg-slate-50 p-4">
+                                <section className="grid grid-cols-1 gap-4 border-t border-white/5 pt-5 sm:grid-cols-2">
+                                    <div className="rounded-2xl border border-white/5 bg-[#141a2b] p-4">
                                         <p className="text-xs font-medium text-slate-500">
                                             Prepared By
                                         </p>
 
-                                        <p className="mt-1 font-semibold text-slate-800">
+                                        <p className="mt-1 font-semibold text-white">
                                             {returnDetails.preparedBy?.name ||
                                                 returnDetails.preparedBy?.email || 'N/A'}
                                         </p>
                                     </div>
 
-                                    <div className="rounded-xl bg-slate-50 p-4">
+                                    <div className="rounded-2xl border border-white/5 bg-[#141a2b] p-4">
                                         <p className="text-xs font-medium text-slate-500">
                                             Return Notes
                                         </p>
 
-                                        <p className="mt-1 whitespace-pre-wrap text-sm text-slate-700">
+                                        <p className="mt-1 whitespace-pre-wrap text-sm text-slate-300">
                                             {returnDetails.notes || 'No additional notes.'}
                                         </p>
                                     </div>
@@ -1667,11 +1876,11 @@ const SupplierReturnManagement = () => {
                             </div>
                         )}
 
-                        <div className="flex justify-end border-t border-slate-200 p-5">
+                        <div className="flex justify-end border-t border-white/5 p-5">
                             <button
                                 type="button"
                                 onClick={closeDetailsModal}
-                                className="rounded-xl bg-slate-800 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-slate-700"
+                                className="rounded-2xl border border-white/10 bg-[#141a2b] px-5 py-2.5 text-sm font-semibold text-slate-300 transition hover:bg-white/5 hover:text-white active:scale-95"
                             >
                                 Close
                             </button>
@@ -1679,6 +1888,24 @@ const SupplierReturnManagement = () => {
                     </div>
                 </div>
             )}
+
+            {/* ANIMATIONS */}
+            <style>{`
+                @keyframes returnFadeIn {
+                    from {
+                        opacity: 0;
+                        transform: translateY(12px) scale(0.99);
+                    }
+                    to {
+                        opacity: 1;
+                        transform: translateY(0) scale(1);
+                    }
+                }
+
+                .return-fade-in {
+                    animation: returnFadeIn 0.42s cubic-bezier(0.22, 1, 0.36, 1) both;
+                }
+            `}</style>
         </div>
     );
 };

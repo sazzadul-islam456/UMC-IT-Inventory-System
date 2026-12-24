@@ -1,9 +1,145 @@
-
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
+import {
+    RefreshCw,
+    Plus,
+    X,
+    FileText,
+    Clock,
+    ShieldCheck,
+    CheckCircle2,
+    Search,
+    Trash2,
+    Check,
+    XCircle,
+    AlertCircle,
+    Building2,
+    User,
+    Package,
+    ClipboardList
+} from 'lucide-react';
 import AdminSidebar from '../../components/AdminSidebar.jsx';
 import API_BASE_URL from '../../api.js';
 
 // PRODUCT REQUISITION MANAGEMENT - Search: PRODUCT REQUISITION MANAGEMENT
+
+// SCROLL REVEAL HOOK
+const useInView = (options = { threshold: 0.12, rootMargin: '0px 0px -30px 0px' }) => {
+    const ref = useRef(null);
+    const [isInView, setIsInView] = useState(false);
+
+    useEffect(() => {
+        const element = ref.current;
+        if (!element) return;
+
+        const observer = new IntersectionObserver(([entry]) => {
+            if (entry.isIntersecting) {
+                setIsInView(true);
+                observer.unobserve(element);
+            }
+        }, options);
+
+        observer.observe(element);
+        return () => observer.disconnect();
+    }, []);
+
+    return [ref, isInView];
+};
+
+// SCROLL REVEAL WRAPPER
+const ScrollReveal = ({ children, delay = 0, className = '', direction = 'up' }) => {
+    const [ref, isInView] = useInView();
+
+    const directionClasses = {
+        up: 'translate-y-6',
+        down: '-translate-y-6',
+        left: 'translate-x-6',
+        right: '-translate-x-6',
+        zoom: 'scale-95'
+    };
+
+    return (
+        <div
+            ref={ref}
+            className={`transition-all duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+                isInView
+                    ? 'opacity-100 translate-y-0 translate-x-0 scale-100'
+                    : `opacity-0 ${directionClasses[direction] || 'translate-y-6'}`
+            } ${className}`}
+            style={{ transitionDelay: `${delay}ms` }}
+        >
+            {children}
+        </div>
+    );
+};
+
+// SMOOTH ANIMATED NUMBER COUNTER
+const AnimatedNumber = ({ value, trigger = true }) => {
+    const target = Number(value) || 0;
+    const [display, setDisplay] = useState(0);
+
+    useEffect(() => {
+        if (!trigger) return;
+        if (target === 0) {
+            setDisplay(0);
+            return;
+        }
+        const duration = 800;
+        const startTime = performance.now();
+
+        const animate = (now) => {
+            const progress = Math.min((now - startTime) / duration, 1);
+            const eased = 1 - Math.pow(1 - progress, 4);
+            setDisplay(Math.round(target * eased));
+            if (progress < 1) {
+                requestAnimationFrame(animate);
+            }
+        };
+
+        const frameId = requestAnimationFrame(animate);
+        return () => cancelAnimationFrame(frameId);
+    }, [target, trigger]);
+
+    return <>{display.toLocaleString()}</>;
+};
+
+// DARK BENTO STAT CARD
+const StatCard = ({ title, value, subtitle, icon: Icon, valueColor, accent, iconBg, iconColor, delay = 0 }) => {
+    const [ref, isInView] = useInView({ threshold: 0.1 });
+
+    return (
+        <div
+            ref={ref}
+            className={`group relative overflow-hidden rounded-3xl border border-white/5 bg-[#212b42] p-5 transition-all duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] hover:-translate-y-1 hover:border-white/15 hover:bg-[#26324d] ${
+                isInView
+                    ? 'opacity-100 translate-y-0 scale-100'
+                    : 'opacity-0 translate-y-6 scale-[0.97]'
+            }`}
+            style={{ transitionDelay: `${delay}ms` }}
+        >
+            <div className={`absolute left-0 top-0 h-1 w-full ${accent || 'bg-amber-400'} opacity-80`} />
+
+            <div className="relative z-10 flex items-start justify-between">
+                <div>
+                    <p className="text-sm font-medium text-slate-400">
+                        {title}
+                    </p>
+
+                    <h2 className={`mt-2.5 text-3xl font-extrabold ${valueColor}`}>
+                        <AnimatedNumber value={value} trigger={isInView} />
+                    </h2>
+
+                    <p className="mt-1.5 text-xs text-slate-500">
+                        {subtitle}
+                    </p>
+                </div>
+
+                <div className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl ${iconBg} ${iconColor} transition-all duration-300 group-hover:scale-110 group-hover:rotate-6`}>
+                    <Icon className="h-5 w-5" strokeWidth={2} />
+                </div>
+            </div>
+        </div>
+    );
+};
 
 const RequisitionManagement = () => {
     const [requisitions, setRequisitions] = useState([]);
@@ -325,29 +461,29 @@ const RequisitionManagement = () => {
         }
     };
 
-    // STATUS BADGE
+    // STATUS BADGE (DARK THEME)
     const getStatusStyle = (status) => {
         const styles = {
             'Pending Department Approval':
-                'bg-amber-100 text-amber-800',
+                'border border-amber-400/25 bg-amber-500/15 text-amber-300',
 
             'Pending Admin Approval':
-                'bg-blue-100 text-blue-800',
+                'border border-blue-400/25 bg-blue-500/15 text-blue-300',
 
             'Approved':
-                'bg-emerald-100 text-emerald-800',
+                'border border-emerald-400/25 bg-emerald-500/15 text-emerald-300',
 
             'Rejected':
-                'bg-red-100 text-red-800',
+                'border border-rose-400/25 bg-rose-500/15 text-rose-300',
 
             'Partially Issued':
-                'bg-purple-100 text-purple-800',
+                'border border-violet-400/25 bg-violet-500/15 text-violet-300',
 
             'Completed':
-                'bg-green-100 text-green-800'
+                'border border-emerald-400/25 bg-emerald-500/15 text-emerald-300'
         };
 
-        return styles[status] || 'bg-slate-100 text-slate-700';
+        return styles[status] || 'border border-white/10 bg-white/10 text-slate-300';
     };
 
     // FILTER REQUISITIONS
@@ -391,838 +527,910 @@ const RequisitionManagement = () => {
     };
 
     return (
-        <div className="min-h-screen bg-slate-100">
+        <div className="min-h-screen bg-[#141a2b] text-white">
             <AdminSidebar />
 
-            <main className="min-h-screen p-4 pt-20 sm:p-6 lg:ml-64 lg:p-8">
+            <main className="min-h-screen p-4 pt-20 sm:p-6 lg:ml-64 lg:p-8 lg:pt-8">
+                <div className="mx-auto max-w-[1600px]">
 
-                {/* PAGE HEADER */}
-                <div className="mb-7 flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
-                    <div>
-                        <p className="mb-1 text-xs font-bold uppercase tracking-widest text-orange-600">
-                            UMC IT PORTAL
-                        </p>
-
-                        <h1 className="text-2xl font-bold text-slate-800 sm:text-3xl">
-                            Product Requisition
-                        </h1>
-
-                        <p className="mt-2 text-sm text-slate-500">
-                            Manage product requisitions and approval workflow
-                        </p>
-                    </div>
-
-                    <div className="flex flex-wrap gap-3">
-                        <button
-                            type="button"
-                            onClick={loadData}
-                            className="rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm font-semibold text-slate-700 transition-colors hover:bg-slate-50"
-                        >
-                            ↻ Refresh
-                        </button>
-
-                        {canSubmit && (
-                            <button
-                                type="button"
-                                onClick={() => {
-                                    setError('');
-                                    setSuccess('');
-                                    setShowForm(!showForm);
-                                }}
-                                className="rounded-xl bg-orange-500 px-5 py-3 text-sm font-bold text-white shadow-lg shadow-orange-500/20 transition-colors hover:bg-orange-600"
-                            >
-                                + New Requisition
-                            </button>
-                        )}
-                    </div>
-                </div>
-
-                {/* ALERT MESSAGES */}
-                {error && (
-                    <div className="mb-5 flex items-center justify-between rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
-                        <span>{error}</span>
-
-                        <button
-                            type="button"
-                            onClick={() => setError('')}
-                            className="font-bold"
-                        >
-                            ✕
-                        </button>
-                    </div>
-                )}
-
-                {success && (
-                    <div className="mb-5 flex items-center justify-between rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-700">
-                        <span>{success}</span>
-
-                        <button
-                            type="button"
-                            onClick={() => setSuccess('')}
-                            className="font-bold"
-                        >
-                            ✕
-                        </button>
-                    </div>
-                )}
-
-                {/* STATISTICS */}
-                <div className="mb-7 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-
-                    <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-                        <p className="text-sm font-medium text-slate-500">
-                            Total Requisitions
-                        </p>
-
-                        <h2 className="mt-3 text-3xl font-bold text-slate-800">
-                            {totalRequisitions}
-                        </h2>
-
-                        <p className="mt-2 text-xs text-slate-400">
-                            All accessible requisitions
-                        </p>
-                    </div>
-
-                    <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-                        <p className="text-sm font-medium text-slate-500">
-                            Pending Department
-                        </p>
-
-                        <h2 className="mt-3 text-3xl font-bold text-amber-600">
-                            {pendingDepartment}
-                        </h2>
-
-                        <p className="mt-2 text-xs text-slate-400">
-                            Awaiting department approval
-                        </p>
-                    </div>
-
-                    <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-                        <p className="text-sm font-medium text-slate-500">
-                            Pending Admin
-                        </p>
-
-                        <h2 className="mt-3 text-3xl font-bold text-blue-600">
-                            {pendingAdmin}
-                        </h2>
-
-                        <p className="mt-2 text-xs text-slate-400">
-                            Awaiting final approval
-                        </p>
-                    </div>
-
-                    <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-                        <p className="text-sm font-medium text-slate-500">
-                            Approved
-                        </p>
-
-                        <h2 className="mt-3 text-3xl font-bold text-emerald-600">
-                            {approvedRequisitions}
-                        </h2>
-
-                        <p className="mt-2 text-xs text-slate-400">
-                            Final approved requisitions
-                        </p>
-                    </div>
-
-                </div>
-
-                {/* CREATE REQUISITION FORM */}
-                {showForm && canSubmit && (
-                    <div className="mb-7 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-
-                        <div className="flex items-center justify-between border-b border-slate-200 bg-[#101d36] px-5 py-5 sm:px-7">
-                            <div>
-                                <h2 className="text-lg font-bold text-white">
-                                    Create New Requisition
-                                </h2>
-
-                                <p className="mt-1 text-xs text-slate-300">
-                                    Submit a new product request
+                    {/* PAGE HEADER */}
+                    <ScrollReveal className="mb-7 flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+                        <div>
+                            <div className="mb-2 flex items-center gap-2">
+                                <span className="relative flex h-2.5 w-2.5">
+                                    <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-amber-400 opacity-75"></span>
+                                    <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-amber-400"></span>
+                                </span>
+                                <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-amber-400">
+                                    UMC IT PORTAL
                                 </p>
                             </div>
 
-                            <button
-                                type="button"
-                                onClick={() => setShowForm(false)}
-                                className="text-xl text-white hover:text-orange-400"
-                            >
-                                ✕
-                            </button>
+                            <h1 className="text-2xl font-extrabold tracking-tight text-white sm:text-3xl">
+                                Product Requisition
+                            </h1>
+
+                            <p className="mt-2 text-sm text-slate-400">
+                                Manage product requisitions and approval workflow
+                            </p>
                         </div>
 
-                        <form
-                            onSubmit={handleSubmit}
-                            className="space-y-6 p-5 sm:p-7"
-                        >
+                        <div className="flex flex-wrap gap-3">
+                            <button
+                                type="button"
+                                onClick={loadData}
+                                className="group inline-flex items-center gap-2 rounded-2xl border border-white/10 bg-[#212b42] px-4 py-3 text-sm font-bold text-slate-200 transition-all duration-200 hover:-translate-y-0.5 hover:border-amber-400 hover:bg-amber-400 hover:text-slate-950 active:scale-95"
+                            >
+                                <RefreshCw className={`h-4 w-4 transition-transform duration-500 group-hover:rotate-180 ${loading ? 'animate-spin' : ''}`} strokeWidth={2} />
+                                Refresh
+                            </button>
 
-                            {/* DEPARTMENT AND PRIORITY */}
-                            <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
-
-                                {!isDepartmentHead ? (
-                                    <div>
-                                        <label className="mb-2 block text-sm font-semibold text-slate-700">
-                                            Select Department *
-                                        </label>
-
-                                        <select
-                                            value={departmentId}
-                                            onChange={(event) =>
-                                                setDepartmentId(event.target.value)
-                                            }
-                                            required
-                                            className="w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm outline-none transition focus:border-orange-500 focus:ring-2 focus:ring-orange-100"
-                                        >
-                                            <option value="">
-                                                Select Department
-                                            </option>
-
-                                            {departments.map((department) => (
-                                                <option
-                                                    key={department._id}
-                                                    value={department._id}
-                                                >
-                                                    {department.name}
-                                                </option>
-                                            ))}
-                                        </select>
-                                    </div>
-                                ) : (
-                                    <div>
-                                        <label className="mb-2 block text-sm font-semibold text-slate-700">
-                                            Department
-                                        </label>
-
-                                        <div className="rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm font-semibold text-slate-700">
-                                            {typeof user?.department === 'object'
-                                                ? user.department?.name || 'Assigned Department'
-                                                : 'Your Assigned Department'}
-                                        </div>
-                                    </div>
-                                )}
-
-                                <div>
-                                    <label className="mb-2 block text-sm font-semibold text-slate-700">
-                                        Priority *
-                                    </label>
-
-                                    <select
-                                        value={priority}
-                                        onChange={(event) =>
-                                            setPriority(event.target.value)
-                                        }
-                                        className="w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm outline-none transition focus:border-orange-500 focus:ring-2 focus:ring-orange-100"
-                                    >
-                                        <option value="Low">Low</option>
-                                        <option value="Normal">Normal</option>
-                                        <option value="High">High</option>
-                                        <option value="Urgent">Urgent</option>
-                                    </select>
-                                </div>
-
-                            </div>
-
-                            {/* PURPOSE */}
-                            <div>
-                                <label className="mb-2 block text-sm font-semibold text-slate-700">
-                                    Requisition Purpose *
-                                </label>
-
-                                <textarea
-                                    value={purpose}
-                                    onChange={(event) =>
-                                        setPurpose(event.target.value)
-                                    }
-                                    required
-                                    rows={3}
-                                    placeholder="Explain why these products are required..."
-                                    className="w-full resize-y rounded-xl border border-slate-300 px-4 py-3 text-sm outline-none transition focus:border-orange-500 focus:ring-2 focus:ring-orange-100"
-                                />
-                            </div>
-
-                            {/* PRODUCT ITEMS */}
-                            <div>
-                                <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-                                    <div>
-                                        <h3 className="font-bold text-slate-800">
-                                            Requested Products
-                                        </h3>
-
-                                        <p className="mt-1 text-xs text-slate-500">
-                                            Add products and required quantities
-                                        </p>
-                                    </div>
-
-                                    <button
-                                        type="button"
-                                        onClick={addItem}
-                                        className="rounded-lg bg-[#101d36] px-4 py-2 text-xs font-bold text-white transition-colors hover:bg-orange-600"
-                                    >
-                                        + Add Product
-                                    </button>
-                                </div>
-
-                                <div className="space-y-4">
-                                    {items.map((item, index) => (
-                                        <div
-                                            key={index}
-                                            className="rounded-xl border border-slate-200 bg-slate-50 p-4"
-                                        >
-                                            <div className="mb-4 flex items-center justify-between">
-                                                <h4 className="text-sm font-bold text-slate-700">
-                                                    Product #{index + 1}
-                                                </h4>
-
-                                                {items.length > 1 && (
-                                                    <button
-                                                        type="button"
-                                                        onClick={() => removeItem(index)}
-                                                        className="text-xs font-bold text-red-600 hover:text-red-800"
-                                                    >
-                                                        Remove
-                                                    </button>
-                                                )}
-                                            </div>
-
-                                            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-
-                                                <div>
-                                                    <label className="mb-2 block text-xs font-semibold text-slate-600">
-                                                        Product Name *
-                                                    </label>
-
-                                                    <input
-                                                        type="text"
-                                                        value={item.productName}
-                                                        onChange={(event) =>
-                                                            handleItemChange(
-                                                                index,
-                                                                'productName',
-                                                                event.target.value
-                                                            )
-                                                        }
-                                                        required
-                                                        placeholder="Enter product name"
-                                                        className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm outline-none focus:border-orange-500"
-                                                    />
-                                                </div>
-
-                                                <div>
-                                                    <label className="mb-2 block text-xs font-semibold text-slate-600">
-                                                        Product Code
-                                                    </label>
-
-                                                    <input
-                                                        type="text"
-                                                        value={item.productCode}
-                                                        onChange={(event) =>
-                                                            handleItemChange(
-                                                                index,
-                                                                'productCode',
-                                                                event.target.value
-                                                            )
-                                                        }
-                                                        placeholder="Optional product code"
-                                                        className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm outline-none focus:border-orange-500"
-                                                    />
-                                                </div>
-
-                                                <div>
-                                                    <label className="mb-2 block text-xs font-semibold text-slate-600">
-                                                        Quantity *
-                                                    </label>
-
-                                                    <input
-                                                        type="number"
-                                                        min="1"
-                                                        step="1"
-                                                        value={item.quantity}
-                                                        onChange={(event) =>
-                                                            handleItemChange(
-                                                                index,
-                                                                'quantity',
-                                                                event.target.value
-                                                            )
-                                                        }
-                                                        required
-                                                        className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm outline-none focus:border-orange-500"
-                                                    />
-                                                </div>
-
-                                                <div>
-                                                    <label className="mb-2 block text-xs font-semibold text-slate-600">
-                                                        Unit
-                                                    </label>
-
-                                                    <select
-                                                        value={item.unit}
-                                                        onChange={(event) =>
-                                                            handleItemChange(
-                                                                index,
-                                                                'unit',
-                                                                event.target.value
-                                                            )
-                                                        }
-                                                        className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm outline-none focus:border-orange-500"
-                                                    >
-                                                        <option value="Pcs">Pcs</option>
-                                                        <option value="Box">Box</option>
-                                                        <option value="Set">Set</option>
-                                                        <option value="Pair">Pair</option>
-                                                        <option value="Pack">Pack</option>
-                                                        <option value="Roll">Roll</option>
-                                                        <option value="Other">Other</option>
-                                                    </select>
-                                                </div>
-
-                                                <div className="md:col-span-2">
-                                                    <label className="mb-2 block text-xs font-semibold text-slate-600">
-                                                        Product Description
-                                                    </label>
-
-                                                    <input
-                                                        type="text"
-                                                        value={item.description}
-                                                        onChange={(event) =>
-                                                            handleItemChange(
-                                                                index,
-                                                                'description',
-                                                                event.target.value
-                                                            )
-                                                        }
-                                                        placeholder="Optional product details"
-                                                        className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm outline-none focus:border-orange-500"
-                                                    />
-                                                </div>
-
-                                            </div>
-                                        </div>
-                                    ))}
-                                </div>
-                            </div>
-
-                            {/* FORM ACTIONS */}
-                            <div className="flex flex-wrap justify-end gap-3 border-t border-slate-200 pt-5">
-
+                            {canSubmit && (
                                 <button
                                     type="button"
                                     onClick={() => {
-                                        resetForm();
-                                        setShowForm(false);
+                                        setError('');
+                                        setSuccess('');
+                                        setShowForm(!showForm);
                                     }}
-                                    className="rounded-xl border border-slate-300 px-5 py-3 text-sm font-semibold text-slate-600 hover:bg-slate-50"
+                                    className="group inline-flex items-center gap-2 rounded-2xl bg-amber-400 px-5 py-3 text-sm font-extrabold text-slate-950 shadow-lg shadow-amber-400/15 transition-all duration-200 hover:-translate-y-0.5 hover:bg-amber-300 active:scale-95"
                                 >
-                                    Cancel
+                                    {showForm ? (
+                                        <>
+                                            <X className="h-4 w-4 transition-transform duration-300 group-hover:rotate-90" strokeWidth={2.5} />
+                                            Close Form
+                                        </>
+                                    ) : (
+                                        <>
+                                            <Plus className="h-4 w-4 transition-transform duration-300 group-hover:rotate-90" strokeWidth={2.5} />
+                                            New Requisition
+                                        </>
+                                    )}
                                 </button>
+                            )}
+                        </div>
+                    </ScrollReveal>
+
+                    {/* ALERT MESSAGES */}
+                    {error && (
+                        <div className="req-fade-in mb-5 flex items-center justify-between rounded-2xl border border-rose-400/30 bg-rose-500/10 px-4 py-3 text-sm text-rose-300">
+                            <span className="flex items-center gap-2.5">
+                                <AlertCircle className="h-5 w-5 shrink-0" />
+                                {error}
+                            </span>
+
+                            <button
+                                type="button"
+                                onClick={() => setError('')}
+                                className="rounded-lg p-1 transition-colors hover:bg-rose-500/20"
+                            >
+                                <X className="h-4 w-4" />
+                            </button>
+                        </div>
+                    )}
+
+                    {success && (
+                        <div className="req-fade-in mb-5 flex items-center justify-between rounded-2xl border border-emerald-400/30 bg-emerald-500/10 px-4 py-3 text-sm text-emerald-300">
+                            <span className="flex items-center gap-2.5">
+                                <CheckCircle2 className="h-5 w-5 shrink-0" />
+                                {success}
+                            </span>
+
+                            <button
+                                type="button"
+                                onClick={() => setSuccess('')}
+                                className="rounded-lg p-1 transition-colors hover:bg-emerald-500/20"
+                            >
+                                <X className="h-4 w-4" />
+                            </button>
+                        </div>
+                    )}
+
+                    {/* STATISTICS */}
+                    <div className="mb-7 grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-4">
+
+                        <StatCard
+                            title="Total Requisitions"
+                            value={totalRequisitions}
+                            subtitle="All accessible requisitions"
+                            icon={FileText}
+                            valueColor="text-white"
+                            accent="bg-slate-400"
+                            iconBg="bg-slate-500/20"
+                            iconColor="text-slate-300"
+                            delay={0}
+                        />
+
+                        <StatCard
+                            title="Pending Department"
+                            value={pendingDepartment}
+                            subtitle="Awaiting department approval"
+                            icon={Clock}
+                            valueColor="text-amber-400"
+                            accent="bg-amber-400"
+                            iconBg="bg-amber-500/20"
+                            iconColor="text-amber-300"
+                            delay={80}
+                        />
+
+                        <StatCard
+                            title="Pending Admin"
+                            value={pendingAdmin}
+                            subtitle="Awaiting final approval"
+                            icon={ShieldCheck}
+                            valueColor="text-blue-400"
+                            accent="bg-blue-400"
+                            iconBg="bg-blue-500/20"
+                            iconColor="text-blue-300"
+                            delay={160}
+                        />
+
+                        <StatCard
+                            title="Approved"
+                            value={approvedRequisitions}
+                            subtitle="Final approved requisitions"
+                            icon={CheckCircle2}
+                            valueColor="text-emerald-400"
+                            accent="bg-emerald-400"
+                            iconBg="bg-emerald-500/20"
+                            iconColor="text-emerald-300"
+                            delay={240}
+                        />
+
+                    </div>
+
+                    {/* CREATE REQUISITION FORM */}
+                    {showForm && canSubmit && (
+                        <div className="req-fade-in mb-7 overflow-hidden rounded-3xl border border-white/10 bg-[#212b42] shadow-xl">
+
+                            <div className="flex items-center justify-between border-b border-white/5 bg-[#1a2236] px-5 py-5 sm:px-7">
+                                <div className="group flex items-center gap-3.5">
+                                    <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-amber-400 text-slate-950 transition-all duration-300 group-hover:scale-110 group-hover:rotate-6">
+                                        <FileText className="h-5 w-5" />
+                                    </div>
+                                    <div>
+                                        <h2 className="text-lg font-bold text-white">
+                                            Create New Requisition
+                                        </h2>
+
+                                        <p className="mt-1 text-xs text-slate-400">
+                                            Submit a new product request
+                                        </p>
+                                    </div>
+                                </div>
 
                                 <button
-                                    type="submit"
-                                    disabled={submitting}
-                                    className="rounded-xl bg-orange-500 px-6 py-3 text-sm font-bold text-white shadow-lg shadow-orange-500/20 transition-colors hover:bg-orange-600 disabled:cursor-not-allowed disabled:opacity-60"
+                                    type="button"
+                                    onClick={() => setShowForm(false)}
+                                    className="rounded-xl p-2 text-slate-300 transition-all duration-300 hover:rotate-90 hover:bg-white/10 hover:text-white"
                                 >
-                                    {submitting
-                                        ? 'Submitting...'
-                                        : 'Submit Requisition'}
+                                    <X className="h-5 w-5" />
                                 </button>
-
                             </div>
 
-                        </form>
-                    </div>
-                )}
+                            <form
+                                onSubmit={handleSubmit}
+                                className="space-y-6 p-5 sm:p-7"
+                            >
 
-                {/* REQUISITION HISTORY */}
-                <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+                                {/* DEPARTMENT AND PRIORITY */}
+                                <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
 
-                    <div className="border-b border-slate-200 px-5 py-5 sm:px-7">
-                        <div className="flex flex-col justify-between gap-4 lg:flex-row lg:items-center">
-                            <div>
-                                <h2 className="text-lg font-bold text-slate-800">
-                                    Requisition History
-                                </h2>
+                                    {!isDepartmentHead ? (
+                                        <div>
+                                            <label className="mb-2 block text-sm font-semibold text-slate-300">
+                                                Select Department *
+                                            </label>
 
-                                <p className="mt-1 text-xs text-slate-500">
-                                    View and manage submitted requisitions
+                                            <select
+                                                value={departmentId}
+                                                onChange={(event) =>
+                                                    setDepartmentId(event.target.value)
+                                                }
+                                                required
+                                                className="w-full rounded-2xl border border-white/10 bg-[#141a2b] px-4 py-3 text-sm text-white outline-none transition focus:border-amber-400"
+                                            >
+                                                <option value="">
+                                                    Select Department
+                                                </option>
+
+                                                {departments.map((department) => (
+                                                    <option
+                                                        key={department._id}
+                                                        value={department._id}
+                                                    >
+                                                        {department.name}
+                                                    </option>
+                                                ))}
+                                            </select>
+                                        </div>
+                                    ) : (
+                                        <div>
+                                            <label className="mb-2 block text-sm font-semibold text-slate-300">
+                                                Department
+                                            </label>
+
+                                            <div className="rounded-2xl border border-white/10 bg-[#141a2b] px-4 py-3 text-sm font-semibold text-slate-200">
+                                                {typeof user?.department === 'object'
+                                                    ? user.department?.name || 'Assigned Department'
+                                                    : 'Your Assigned Department'}
+                                            </div>
+                                        </div>
+                                    )}
+
+                                    <div>
+                                        <label className="mb-2 block text-sm font-semibold text-slate-300">
+                                            Priority *
+                                        </label>
+
+                                        <select
+                                            value={priority}
+                                            onChange={(event) =>
+                                                setPriority(event.target.value)
+                                            }
+                                            className="w-full rounded-2xl border border-white/10 bg-[#141a2b] px-4 py-3 text-sm text-white outline-none transition focus:border-amber-400"
+                                        >
+                                            <option value="Low">Low</option>
+                                            <option value="Normal">Normal</option>
+                                            <option value="High">High</option>
+                                            <option value="Urgent">Urgent</option>
+                                        </select>
+                                    </div>
+
+                                </div>
+
+                                {/* PURPOSE */}
+                                <div>
+                                    <label className="mb-2 block text-sm font-semibold text-slate-300">
+                                        Requisition Purpose *
+                                    </label>
+
+                                    <textarea
+                                        value={purpose}
+                                        onChange={(event) =>
+                                            setPurpose(event.target.value)
+                                        }
+                                        required
+                                        rows={3}
+                                        placeholder="Explain why these products are required..."
+                                        className="w-full resize-y rounded-2xl border border-white/10 bg-[#141a2b] px-4 py-3 text-sm text-white outline-none transition placeholder:text-slate-500 focus:border-amber-400"
+                                    />
+                                </div>
+
+                                {/* PRODUCT ITEMS */}
+                                <div>
+                                    <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+                                        <div>
+                                            <h3 className="font-bold text-white">
+                                                Requested Products
+                                            </h3>
+
+                                            <p className="mt-1 text-xs text-slate-400">
+                                                Add products and required quantities
+                                            </p>
+                                        </div>
+
+                                        <button
+                                            type="button"
+                                            onClick={addItem}
+                                            className="group inline-flex items-center gap-1.5 rounded-xl border border-amber-400/30 bg-amber-400/15 px-4 py-2 text-xs font-bold text-amber-300 transition-all duration-200 hover:-translate-y-0.5 hover:bg-amber-400 hover:text-slate-950 active:scale-95"
+                                        >
+                                            <Plus className="h-4 w-4 transition-transform duration-300 group-hover:rotate-90" strokeWidth={2.5} />
+                                            Add Product
+                                        </button>
+                                    </div>
+
+                                    <div className="space-y-4">
+                                        {items.map((item, index) => (
+                                            <div
+                                                key={index}
+                                                className="req-fade-in rounded-2xl border border-white/5 bg-[#141a2b] p-4"
+                                            >
+                                                <div className="mb-4 flex items-center justify-between">
+                                                    <h4 className="text-sm font-bold text-amber-400">
+                                                        Product #{index + 1}
+                                                    </h4>
+
+                                                    {items.length > 1 && (
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => removeItem(index)}
+                                                            className="inline-flex items-center gap-1.5 text-xs font-bold text-rose-400 transition-colors hover:text-rose-300"
+                                                        >
+                                                            <Trash2 className="h-4 w-4" />
+                                                            Remove
+                                                        </button>
+                                                    )}
+                                                </div>
+
+                                                <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+
+                                                    <div>
+                                                        <label className="mb-2 block text-xs font-semibold text-slate-400">
+                                                            Product Name *
+                                                        </label>
+
+                                                        <input
+                                                            type="text"
+                                                            value={item.productName}
+                                                            onChange={(event) =>
+                                                                handleItemChange(
+                                                                    index,
+                                                                    'productName',
+                                                                    event.target.value
+                                                                )
+                                                            }
+                                                            required
+                                                            placeholder="Enter product name"
+                                                            className="w-full rounded-xl border border-white/10 bg-[#212b42] px-3 py-2.5 text-sm text-white outline-none placeholder:text-slate-500 focus:border-amber-400"
+                                                        />
+                                                    </div>
+
+                                                    <div>
+                                                        <label className="mb-2 block text-xs font-semibold text-slate-400">
+                                                            Product Code
+                                                        </label>
+
+                                                        <input
+                                                            type="text"
+                                                            value={item.productCode}
+                                                            onChange={(event) =>
+                                                                handleItemChange(
+                                                                    index,
+                                                                    'productCode',
+                                                                    event.target.value
+                                                                )
+                                                            }
+                                                            placeholder="Optional product code"
+                                                            className="w-full rounded-xl border border-white/10 bg-[#212b42] px-3 py-2.5 text-sm text-white outline-none placeholder:text-slate-500 focus:border-amber-400"
+                                                        />
+                                                    </div>
+
+                                                    <div>
+                                                        <label className="mb-2 block text-xs font-semibold text-slate-400">
+                                                            Quantity *
+                                                        </label>
+
+                                                        <input
+                                                            type="number"
+                                                            min="1"
+                                                            step="1"
+                                                            value={item.quantity}
+                                                            onChange={(event) =>
+                                                                handleItemChange(
+                                                                    index,
+                                                                    'quantity',
+                                                                    event.target.value
+                                                                )
+                                                            }
+                                                            required
+                                                            className="w-full rounded-xl border border-white/10 bg-[#212b42] px-3 py-2.5 text-sm text-white outline-none focus:border-amber-400"
+                                                        />
+                                                    </div>
+
+                                                    <div>
+                                                        <label className="mb-2 block text-xs font-semibold text-slate-400">
+                                                            Unit
+                                                        </label>
+
+                                                        <select
+                                                            value={item.unit}
+                                                            onChange={(event) =>
+                                                                handleItemChange(
+                                                                    index,
+                                                                    'unit',
+                                                                    event.target.value
+                                                                )
+                                                            }
+                                                            className="w-full rounded-xl border border-white/10 bg-[#212b42] px-3 py-2.5 text-sm text-white outline-none focus:border-amber-400"
+                                                        >
+                                                            <option value="Pcs">Pcs</option>
+                                                            <option value="Box">Box</option>
+                                                            <option value="Set">Set</option>
+                                                            <option value="Pair">Pair</option>
+                                                            <option value="Pack">Pack</option>
+                                                            <option value="Roll">Roll</option>
+                                                            <option value="Other">Other</option>
+                                                        </select>
+                                                    </div>
+
+                                                    <div className="md:col-span-2">
+                                                        <label className="mb-2 block text-xs font-semibold text-slate-400">
+                                                            Product Description
+                                                        </label>
+
+                                                        <input
+                                                            type="text"
+                                                            value={item.description}
+                                                            onChange={(event) =>
+                                                                handleItemChange(
+                                                                    index,
+                                                                    'description',
+                                                                    event.target.value
+                                                                )
+                                                            }
+                                                            placeholder="Optional product details"
+                                                            className="w-full rounded-xl border border-white/10 bg-[#212b42] px-3 py-2.5 text-sm text-white outline-none placeholder:text-slate-500 focus:border-amber-400"
+                                                        />
+                                                    </div>
+
+                                                </div>
+                                            </div>
+                                        ))}
+                                    </div>
+                                </div>
+
+                                {/* FORM ACTIONS */}
+                                <div className="flex flex-wrap justify-end gap-3 border-t border-white/5 pt-5">
+
+                                    <button
+                                        type="button"
+                                        onClick={() => {
+                                            resetForm();
+                                            setShowForm(false);
+                                        }}
+                                        className="rounded-2xl border border-white/10 bg-[#141a2b] px-5 py-3 text-sm font-semibold text-slate-300 transition hover:bg-white/5 hover:text-white active:scale-95"
+                                    >
+                                        Cancel
+                                    </button>
+
+                                    <button
+                                        type="submit"
+                                        disabled={submitting}
+                                        className="group inline-flex items-center gap-2 rounded-2xl bg-amber-400 px-6 py-3 text-sm font-extrabold text-slate-950 shadow-lg shadow-amber-400/15 transition-all duration-200 hover:-translate-y-0.5 hover:bg-amber-300 active:scale-95 disabled:cursor-not-allowed disabled:opacity-60"
+                                    >
+                                        <Check className="h-4 w-4 transition-transform duration-300 group-hover:scale-110 group-hover:rotate-6" strokeWidth={2.5} />
+                                        {submitting
+                                            ? 'Submitting...'
+                                            : 'Submit Requisition'}
+                                    </button>
+
+                                </div>
+
+                            </form>
+                        </div>
+                    )}
+
+                    {/* REQUISITION HISTORY */}
+                    <ScrollReveal delay={120} className="overflow-hidden rounded-3xl border border-white/5 bg-[#212b42]">
+
+                        <div className="border-b border-white/5 px-5 py-5 sm:px-7">
+                            <div className="flex flex-col justify-between gap-4 lg:flex-row lg:items-center">
+                                <div className="group flex items-center gap-3.5">
+                                    <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-amber-500/20 text-amber-300 transition-all duration-300 group-hover:scale-110 group-hover:rotate-6">
+                                        <ClipboardList className="h-5 w-5" />
+                                    </div>
+                                    <div>
+                                        <h2 className="text-lg font-bold text-white">
+                                            Requisition History
+                                        </h2>
+
+                                        <p className="mt-1 text-xs text-slate-400">
+                                            View and manage submitted requisitions
+                                        </p>
+                                    </div>
+                                </div>
+
+                                <div className="flex flex-col gap-3 sm:flex-row">
+
+                                    <div className="group relative">
+                                        <Search className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500 transition-transform duration-300 group-focus-within:scale-110 group-focus-within:rotate-6 group-focus-within:text-amber-400" />
+                                        <input
+                                            type="search"
+                                            value={search}
+                                            onChange={(event) =>
+                                                setSearch(event.target.value)
+                                            }
+                                            placeholder="Search requisition..."
+                                            className="w-full rounded-2xl border border-white/10 bg-[#141a2b] py-2.5 pl-10 pr-4 text-sm text-white outline-none placeholder:text-slate-500 focus:border-amber-400"
+                                        />
+                                    </div>
+
+                                    <select
+                                        value={statusFilter}
+                                        onChange={(event) =>
+                                            setStatusFilter(event.target.value)
+                                        }
+                                        className="rounded-2xl border border-white/10 bg-[#141a2b] px-4 py-2.5 text-sm text-white outline-none focus:border-amber-400"
+                                    >
+                                        <option value="All">All Status</option>
+                                        <option value="Pending Department Approval">
+                                            Pending Department
+                                        </option>
+                                        <option value="Pending Admin Approval">
+                                            Pending Admin
+                                        </option>
+                                        <option value="Approved">Approved</option>
+                                        <option value="Rejected">Rejected</option>
+                                        <option value="Partially Issued">
+                                            Partially Issued
+                                        </option>
+                                        <option value="Completed">Completed</option>
+                                    </select>
+
+                                </div>
+                            </div>
+                        </div>
+
+                        {loading ? (
+                            <div className="p-12 text-center">
+                                <div className="mx-auto mb-4 h-12 w-12 animate-spin rounded-full border-4 border-white/10 border-t-amber-400" />
+
+                                <p className="animate-pulse text-sm text-slate-400">
+                                    Loading requisitions...
                                 </p>
                             </div>
+                        ) : filteredRequisitions.length === 0 ? (
+                            <div className="group req-fade-in px-5 py-16 text-center">
+                                <div className="mx-auto mb-4 flex h-20 w-20 items-center justify-center rounded-3xl bg-[#141a2b] text-slate-500 transition-all duration-300 group-hover:scale-110 group-hover:rotate-6">
+                                    <FileText className="h-10 w-10" />
+                                </div>
 
-                            <div className="flex flex-col gap-3 sm:flex-row">
+                                <h3 className="font-bold text-slate-200">
+                                    No Requisitions Found
+                                </h3>
 
-                                <input
-                                    type="search"
-                                    value={search}
-                                    onChange={(event) =>
-                                        setSearch(event.target.value)
-                                    }
-                                    placeholder="Search requisition..."
-                                    className="rounded-xl border border-slate-300 px-4 py-2.5 text-sm outline-none focus:border-orange-500"
-                                />
-
-                                <select
-                                    value={statusFilter}
-                                    onChange={(event) =>
-                                        setStatusFilter(event.target.value)
-                                    }
-                                    className="rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm outline-none focus:border-orange-500"
-                                >
-                                    <option value="All">All Status</option>
-                                    <option value="Pending Department Approval">
-                                        Pending Department
-                                    </option>
-                                    <option value="Pending Admin Approval">
-                                        Pending Admin
-                                    </option>
-                                    <option value="Approved">Approved</option>
-                                    <option value="Rejected">Rejected</option>
-                                    <option value="Partially Issued">
-                                        Partially Issued
-                                    </option>
-                                    <option value="Completed">Completed</option>
-                                </select>
-
+                                <p className="mt-2 text-sm text-slate-500">
+                                    No requisition records match your search.
+                                </p>
                             </div>
-                        </div>
-                    </div>
+                        ) : (
+                            <div className="divide-y divide-white/5">
 
-                    {loading ? (
-                        <div className="p-12 text-center">
-                            <div className="mx-auto mb-4 h-9 w-9 animate-spin rounded-full border-4 border-slate-200 border-t-orange-500" />
+                                {filteredRequisitions.map((requisition, index) => {
+                                    const canDepartmentApprove =
+                                        isDepartmentHead &&
+                                        requisition.status === 'Pending Department Approval' &&
+                                        requisition.requester?._id !== user?._id;
 
-                            <p className="text-sm text-slate-500">
-                                Loading requisitions...
-                            </p>
-                        </div>
-                    ) : filteredRequisitions.length === 0 ? (
-                        <div className="px-5 py-16 text-center">
-                            <div className="mb-4 text-5xl">📄</div>
+                                    const canAdminApprove =
+                                        isAdmin &&
+                                        requisition.status === 'Pending Admin Approval';
 
-                            <h3 className="font-bold text-slate-700">
-                                No Requisitions Found
-                            </h3>
+                                    return (
+                                        <div
+                                            key={requisition._id}
+                                            className="req-fade-in p-5 transition-colors hover:bg-white/[0.03] sm:p-7"
+                                            style={{ animationDelay: `${Math.min(index * 45, 350)}ms` }}
+                                        >
 
-                            <p className="mt-2 text-sm text-slate-400">
-                                No requisition records match your search.
-                            </p>
-                        </div>
-                    ) : (
-                        <div className="divide-y divide-slate-200">
+                                            {/* REQUISITION HEADER */}
+                                            <div className="flex flex-col justify-between gap-4 xl:flex-row xl:items-start">
 
-                            {filteredRequisitions.map((requisition) => {
-                                const canDepartmentApprove =
-                                    isDepartmentHead &&
-                                    requisition.status === 'Pending Department Approval' &&
-                                    requisition.requester?._id !== user?._id;
+                                                <div>
+                                                    <div className="flex flex-wrap items-center gap-3">
+                                                        <h3 className="font-mono text-base font-bold text-amber-400">
+                                                            {requisition.requisitionNumber}
+                                                        </h3>
 
-                                const canAdminApprove =
-                                    isAdmin &&
-                                    requisition.status === 'Pending Admin Approval';
+                                                        <span
+                                                            className={`rounded-full px-3 py-1 text-[10px] font-bold ${getStatusStyle(requisition.status)}`}
+                                                        >
+                                                            {requisition.status}
+                                                        </span>
+                                                    </div>
 
-                                return (
-                                    <div
-                                        key={requisition._id}
-                                        className="p-5 transition-colors hover:bg-slate-50 sm:p-7"
-                                    >
+                                                    <p className="mt-2 text-xs text-slate-400">
+                                                        Submitted on {formatDate(requisition.createdAt)}
+                                                    </p>
+                                                </div>
 
-                                        {/* REQUISITION HEADER */}
-                                        <div className="flex flex-col justify-between gap-4 xl:flex-row xl:items-start">
-
-                                            <div>
-                                                <div className="flex flex-wrap items-center gap-3">
-                                                    <h3 className="text-base font-bold text-[#101d36]">
-                                                        {requisition.requisitionNumber}
-                                                    </h3>
-
-                                                    <span
-                                                        className={`rounded-full px-3 py-1 text-[10px] font-bold ${getStatusStyle(requisition.status)}`}
-                                                    >
-                                                        {requisition.status}
+                                                <div className="flex flex-wrap gap-2">
+                                                    <span className={`rounded-xl border px-3 py-1.5 text-xs font-bold ${
+                                                        requisition.priority === 'Urgent'
+                                                            ? 'border-rose-400/25 bg-rose-500/15 text-rose-300'
+                                                            : requisition.priority === 'High'
+                                                                ? 'border-amber-400/25 bg-amber-500/15 text-amber-300'
+                                                                : 'border-white/10 bg-[#141a2b] text-slate-300'
+                                                    }`}>
+                                                        {requisition.priority} Priority
                                                     </span>
                                                 </div>
 
-                                                <p className="mt-2 text-xs text-slate-500">
-                                                    Submitted on {formatDate(requisition.createdAt)}
-                                                </p>
                                             </div>
 
-                                            <div className="flex flex-wrap gap-2">
-                                                <span className={`rounded-lg px-3 py-2 text-xs font-bold ${
-                                                    requisition.priority === 'Urgent'
-                                                        ? 'bg-red-100 text-red-700'
-                                                        : requisition.priority === 'High'
-                                                            ? 'bg-orange-100 text-orange-700'
-                                                            : 'bg-slate-100 text-slate-600'
-                                                }`}>
-                                                    {requisition.priority} Priority
-                                                </span>
-                                            </div>
+                                            {/* REQUESTER DETAILS */}
+                                            <div className="mt-5 grid grid-cols-1 gap-4 rounded-2xl border border-white/5 bg-[#141a2b] p-4 sm:grid-cols-3">
 
-                                        </div>
+                                                <div className="group flex items-start gap-3">
+                                                    <div className="mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#212b42] text-blue-300 transition-all duration-300 group-hover:scale-110 group-hover:rotate-6">
+                                                        <User className="h-5 w-5" />
+                                                    </div>
+                                                    <div>
+                                                        <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                                                            Requested By
+                                                        </p>
 
-                                        {/* REQUESTER DETAILS */}
-                                        <div className="mt-5 grid grid-cols-1 gap-4 rounded-xl bg-slate-50 p-4 sm:grid-cols-3">
+                                                        <p className="mt-0.5 text-sm font-semibold text-white">
+                                                            {requisition.requester?.name || 'N/A'}
+                                                        </p>
 
-                                            <div>
-                                                <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                                                    Requested By
-                                                </p>
+                                                        <p className="text-xs text-slate-400">
+                                                            {requisition.requester?.email || ''}
+                                                        </p>
+                                                    </div>
+                                                </div>
 
-                                                <p className="mt-1 text-sm font-semibold text-slate-700">
-                                                    {requisition.requester?.name || 'N/A'}
-                                                </p>
+                                                <div className="group flex items-start gap-3">
+                                                    <div className="mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#212b42] text-violet-300 transition-all duration-300 group-hover:scale-110 group-hover:rotate-6">
+                                                        <Building2 className="h-5 w-5" />
+                                                    </div>
+                                                    <div>
+                                                        <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                                                            Department
+                                                        </p>
 
-                                                <p className="text-xs text-slate-500">
-                                                    {requisition.requester?.email || ''}
-                                                </p>
-                                            </div>
+                                                        <p className="mt-0.5 text-sm font-semibold text-white">
+                                                            {requisition.department?.name || 'N/A'}
+                                                        </p>
+                                                    </div>
+                                                </div>
 
-                                            <div>
-                                                <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                                                    Department
-                                                </p>
+                                                <div className="group flex items-start gap-3">
+                                                    <div className="mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#212b42] text-emerald-300 transition-all duration-300 group-hover:scale-110 group-hover:rotate-6">
+                                                        <Package className="h-5 w-5" />
+                                                    </div>
+                                                    <div>
+                                                        <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                                                            Total Products
+                                                        </p>
 
-                                                <p className="mt-1 text-sm font-semibold text-slate-700">
-                                                    {requisition.department?.name || 'N/A'}
-                                                </p>
-                                            </div>
-
-                                            <div>
-                                                <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                                                    Total Products
-                                                </p>
-
-                                                <p className="mt-1 text-sm font-semibold text-slate-700">
-                                                    {requisition.items?.length || 0} Product(s)
-                                                </p>
-                                            </div>
-
-                                        </div>
-
-                                        {/* PURPOSE */}
-                                        <div className="mt-5">
-                                            <p className="mb-1 text-xs font-bold uppercase tracking-wider text-slate-400">
-                                                Purpose
-                                            </p>
-
-                                            <p className="text-sm leading-6 text-slate-600">
-                                                {requisition.purpose}
-                                            </p>
-                                        </div>
-
-                                        {/* PRODUCT TABLE */}
-                                        <div className="mt-5 overflow-x-auto rounded-xl border border-slate-200">
-                                            <table className="w-full min-w-[600px] text-left text-sm">
-
-                                                <thead className="bg-[#101d36] text-white">
-                                                    <tr>
-                                                        <th className="px-4 py-3 text-xs font-semibold">
-                                                            Product
-                                                        </th>
-
-                                                        <th className="px-4 py-3 text-xs font-semibold">
-                                                            Product Code
-                                                        </th>
-
-                                                        <th className="px-4 py-3 text-xs font-semibold">
-                                                            Description
-                                                        </th>
-
-                                                        <th className="px-4 py-3 text-center text-xs font-semibold">
-                                                            Quantity
-                                                        </th>
-                                                    </tr>
-                                                </thead>
-
-                                                <tbody className="divide-y divide-slate-100">
-                                                    {requisition.items?.map((item) => (
-                                                        <tr key={item._id}>
-                                                            <td className="px-4 py-3 font-semibold text-slate-700">
-                                                                {item.productName}
-                                                            </td>
-
-                                                            <td className="px-4 py-3 text-slate-500">
-                                                                {item.productCode || '—'}
-                                                            </td>
-
-                                                            <td className="px-4 py-3 text-slate-500">
-                                                                {item.description || '—'}
-                                                            </td>
-
-                                                            <td className="px-4 py-3 text-center font-bold text-slate-700">
-                                                                {item.quantity} {item.unit}
-                                                            </td>
-                                                        </tr>
-                                                    ))}
-                                                </tbody>
-
-                                            </table>
-                                        </div>
-
-                                        {/* APPROVAL HISTORY */}
-                                        {(requisition.departmentApprovedBy ||
-                                            requisition.adminApprovedBy ||
-                                            requisition.approvalHistory?.length > 0) && (
-                                            <div className="mt-5 rounded-xl border border-slate-200 p-4">
-
-                                                <h4 className="mb-3 text-xs font-bold uppercase tracking-wider text-slate-500">
-                                                    Approval History
-                                                </h4>
-
-                                                <div className="space-y-3">
-                                                    {requisition.approvalHistory?.map((approval) => (
-                                                        <div
-                                                            key={approval._id}
-                                                            className="flex flex-col justify-between gap-2 border-l-2 border-orange-400 pl-3 sm:flex-row sm:items-center"
-                                                        >
-                                                            <div>
-                                                                <p className="text-sm font-semibold text-slate-700">
-                                                                    {approval.stage === 'department'
-                                                                        ? 'Department Approval'
-                                                                        : 'Admin Final Approval'}
-                                                                </p>
-
-                                                                <p className="text-xs text-slate-500">
-                                                                    By: {approval.approvedBy?.name || 'N/A'}
-                                                                </p>
-
-                                                                {approval.comments && (
-                                                                    <p className="mt-1 text-xs text-slate-500">
-                                                                        Comments: {approval.comments}
-                                                                    </p>
-                                                                )}
-                                                            </div>
-
-                                                            <div className="flex items-center gap-2">
-                                                                <span className={`rounded-full px-2.5 py-1 text-[10px] font-bold ${
-                                                                    approval.action === 'approved'
-                                                                        ? 'bg-emerald-100 text-emerald-700'
-                                                                        : 'bg-red-100 text-red-700'
-                                                                }`}>
-                                                                    {approval.action}
-                                                                </span>
-
-                                                                <span className="text-xs text-slate-400">
-                                                                    {formatDate(approval.actionDate)}
-                                                                </span>
-                                                            </div>
-                                                        </div>
-                                                    ))}
+                                                        <p className="mt-0.5 text-sm font-semibold text-white">
+                                                            {requisition.items?.length || 0} Product(s)
+                                                        </p>
+                                                    </div>
                                                 </div>
 
                                             </div>
-                                        )}
 
-                                        {/* REJECTION REASON */}
-                                        {requisition.status === 'Rejected' &&
-                                            requisition.rejectionReason && (
-                                            <div className="mt-4 rounded-xl border border-red-200 bg-red-50 p-4">
-                                                <p className="text-xs font-bold uppercase text-red-700">
-                                                    Rejection Reason
+                                            {/* PURPOSE */}
+                                            <div className="mt-5">
+                                                <p className="mb-1 text-xs font-bold uppercase tracking-wider text-slate-500">
+                                                    Purpose
                                                 </p>
 
-                                                <p className="mt-1 text-sm text-red-600">
-                                                    {requisition.rejectionReason}
+                                                <p className="text-sm leading-6 text-slate-300">
+                                                    {requisition.purpose}
                                                 </p>
                                             </div>
-                                        )}
 
-                                        {/* APPROVAL ACTIONS */}
-                                        {(canDepartmentApprove || canAdminApprove) && (
-                                            <div className="mt-5 flex flex-wrap justify-end gap-3 border-t border-slate-200 pt-5">
+                                            {/* PRODUCT TABLE */}
+                                            <div className="mt-5 overflow-x-auto rounded-2xl border border-white/5">
+                                                <table className="w-full min-w-[600px] text-left text-sm">
 
-                                                {canDepartmentApprove && (
-                                                    <>
-                                                        <span className="mr-auto self-center text-xs font-semibold text-amber-700">
-                                                            Department approval required
-                                                        </span>
+                                                    <thead className="bg-[#1a2236] text-slate-300">
+                                                        <tr>
+                                                            <th className="px-4 py-3 text-xs font-semibold">
+                                                                Product
+                                                            </th>
 
-                                                        <button
-                                                            type="button"
-                                                            onClick={() =>
-                                                                handleApproval(
-                                                                    requisition,
-                                                                    'department',
-                                                                    'rejected'
-                                                                )
-                                                            }
-                                                            className="rounded-xl border border-red-200 px-5 py-2.5 text-sm font-bold text-red-600 transition-colors hover:bg-red-50"
-                                                        >
-                                                            Reject
-                                                        </button>
+                                                            <th className="px-4 py-3 text-xs font-semibold">
+                                                                Product Code
+                                                            </th>
 
-                                                        <button
-                                                            type="button"
-                                                            onClick={() =>
-                                                                handleApproval(
-                                                                    requisition,
-                                                                    'department',
-                                                                    'approved'
-                                                                )
-                                                            }
-                                                            className="rounded-xl bg-emerald-600 px-5 py-2.5 text-sm font-bold text-white transition-colors hover:bg-emerald-700"
-                                                        >
-                                                            Approve & Forward
-                                                        </button>
-                                                    </>
-                                                )}
+                                                            <th className="px-4 py-3 text-xs font-semibold">
+                                                                Description
+                                                            </th>
 
-                                                {canAdminApprove && (
-                                                    <>
-                                                        <span className="mr-auto self-center text-xs font-semibold text-blue-700">
-                                                            Final admin approval required
-                                                        </span>
+                                                            <th className="px-4 py-3 text-center text-xs font-semibold">
+                                                                Quantity
+                                                            </th>
+                                                        </tr>
+                                                    </thead>
 
-                                                        <button
-                                                            type="button"
-                                                            onClick={() =>
-                                                                handleApproval(
-                                                                    requisition,
-                                                                    'admin',
-                                                                    'rejected'
-                                                                )
-                                                            }
-                                                            className="rounded-xl border border-red-200 px-5 py-2.5 text-sm font-bold text-red-600 transition-colors hover:bg-red-50"
-                                                        >
-                                                            Reject
-                                                        </button>
+                                                    <tbody className="divide-y divide-white/5 bg-[#141a2b]/60">
+                                                        {requisition.items?.map((item) => (
+                                                            <tr key={item._id} className="transition-colors hover:bg-white/5">
+                                                                <td className="px-4 py-3 font-semibold text-white">
+                                                                    {item.productName}
+                                                                </td>
 
-                                                        <button
-                                                            type="button"
-                                                            onClick={() =>
-                                                                handleApproval(
-                                                                    requisition,
-                                                                    'admin',
-                                                                    'approved'
-                                                                )
-                                                            }
-                                                            className="rounded-xl bg-emerald-600 px-5 py-2.5 text-sm font-bold text-white transition-colors hover:bg-emerald-700"
-                                                        >
-                                                            Final Approve
-                                                        </button>
-                                                    </>
-                                                )}
+                                                                <td className="px-4 py-3 text-slate-400">
+                                                                    {item.productCode || '—'}
+                                                                </td>
 
+                                                                <td className="px-4 py-3 text-slate-400">
+                                                                    {item.description || '—'}
+                                                                </td>
+
+                                                                <td className="px-4 py-3 text-center font-bold text-amber-400">
+                                                                    {item.quantity} {item.unit}
+                                                                </td>
+                                                            </tr>
+                                                        ))}
+                                                    </tbody>
+
+                                                </table>
                                             </div>
-                                        )}
 
-                                    </div>
-                                );
-                            })}
+                                            {/* APPROVAL HISTORY */}
+                                            {(requisition.departmentApprovedBy ||
+                                                requisition.adminApprovedBy ||
+                                                requisition.approvalHistory?.length > 0) && (
+                                                <div className="mt-5 rounded-2xl border border-white/5 bg-[#141a2b] p-4">
 
-                        </div>
-                    )}
+                                                    <h4 className="mb-3 text-xs font-bold uppercase tracking-wider text-slate-400">
+                                                        Approval History
+                                                    </h4>
 
-                    {/* HISTORY FOOTER */}
-                    {!loading && filteredRequisitions.length > 0 && (
-                        <div className="border-t border-slate-200 bg-slate-50 px-5 py-4">
-                            <p className="text-xs text-slate-500">
-                                Showing {filteredRequisitions.length} of {requisitions.length} requisitions
-                            </p>
-                        </div>
-                    )}
+                                                    <div className="space-y-3">
+                                                        {requisition.approvalHistory?.map((approval) => (
+                                                            <div
+                                                                key={approval._id}
+                                                                className="flex flex-col justify-between gap-2 border-l-2 border-amber-400 pl-3 sm:flex-row sm:items-center"
+                                                            >
+                                                                <div>
+                                                                    <p className="text-sm font-semibold text-white">
+                                                                        {approval.stage === 'department'
+                                                                            ? 'Department Approval'
+                                                                            : 'Admin Final Approval'}
+                                                                    </p>
 
+                                                                    <p className="text-xs text-slate-400">
+                                                                        By: {approval.approvedBy?.name || 'N/A'}
+                                                                    </p>
+
+                                                                    {approval.comments && (
+                                                                        <p className="mt-1 text-xs text-slate-300">
+                                                                            Comments: {approval.comments}
+                                                                        </p>
+                                                                    )}
+                                                                </div>
+
+                                                                <div className="flex items-center gap-2">
+                                                                    <span className={`rounded-full border px-2.5 py-1 text-[10px] font-bold ${
+                                                                        approval.action === 'approved'
+                                                                            ? 'border-emerald-400/25 bg-emerald-500/15 text-emerald-300'
+                                                                            : 'border-rose-400/25 bg-rose-500/15 text-rose-300'
+                                                                    }`}>
+                                                                        {approval.action}
+                                                                    </span>
+
+                                                                    <span className="text-xs text-slate-500">
+                                                                        {formatDate(approval.actionDate)}
+                                                                    </span>
+                                                                </div>
+                                                            </div>
+                                                        ))}
+                                                    </div>
+
+                                                </div>
+                                            )}
+
+                                            {/* REJECTION REASON */}
+                                            {requisition.status === 'Rejected' &&
+                                                requisition.rejectionReason && (
+                                                <div className="mt-4 rounded-2xl border border-rose-400/20 bg-rose-500/10 p-4">
+                                                    <p className="text-xs font-bold uppercase text-rose-300">
+                                                        Rejection Reason
+                                                    </p>
+
+                                                    <p className="mt-1 text-sm text-rose-200">
+                                                        {requisition.rejectionReason}
+                                                    </p>
+                                                </div>
+                                            )}
+
+                                            {/* APPROVAL ACTIONS */}
+                                            {(canDepartmentApprove || canAdminApprove) && (
+                                                <div className="mt-5 flex flex-wrap justify-end gap-3 border-t border-white/5 pt-5">
+
+                                                    {canDepartmentApprove && (
+                                                        <>
+                                                            <span className="mr-auto self-center text-xs font-semibold text-amber-400">
+                                                                Department approval required
+                                                            </span>
+
+                                                            <button
+                                                                type="button"
+                                                                onClick={() =>
+                                                                    handleApproval(
+                                                                        requisition,
+                                                                        'department',
+                                                                        'rejected'
+                                                                    )
+                                                                }
+                                                                className="inline-flex items-center gap-1.5 rounded-xl border border-rose-400/25 bg-rose-500/15 px-5 py-2.5 text-sm font-bold text-rose-300 transition-all duration-200 hover:-translate-y-0.5 hover:bg-rose-500/25 active:scale-95"
+                                                            >
+                                                                <XCircle className="h-4 w-4" />
+                                                                Reject
+                                                            </button>
+
+                                                            <button
+                                                                type="button"
+                                                                onClick={() =>
+                                                                    handleApproval(
+                                                                        requisition,
+                                                                        'department',
+                                                                        'approved'
+                                                                    )
+                                                                }
+                                                                className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-5 py-2.5 text-sm font-bold text-white transition-all duration-200 hover:-translate-y-0.5 hover:bg-emerald-500 active:scale-95"
+                                                            >
+                                                                <Check className="h-4 w-4" strokeWidth={2.5} />
+                                                                Approve & Forward
+                                                            </button>
+                                                        </>
+                                                    )}
+
+                                                    {canAdminApprove && (
+                                                        <>
+                                                            <span className="mr-auto self-center text-xs font-semibold text-blue-400">
+                                                                Final admin approval required
+                                                            </span>
+
+                                                            <button
+                                                                type="button"
+                                                                onClick={() =>
+                                                                    handleApproval(
+                                                                        requisition,
+                                                                        'admin',
+                                                                        'rejected'
+                                                                    )
+                                                                }
+                                                                className="inline-flex items-center gap-1.5 rounded-xl border border-rose-400/25 bg-rose-500/15 px-5 py-2.5 text-sm font-bold text-rose-300 transition-all duration-200 hover:-translate-y-0.5 hover:bg-rose-500/25 active:scale-95"
+                                                            >
+                                                                <XCircle className="h-4 w-4" />
+                                                                Reject
+                                                            </button>
+
+                                                            <button
+                                                                type="button"
+                                                                onClick={() =>
+                                                                    handleApproval(
+                                                                        requisition,
+                                                                        'admin',
+                                                                        'approved'
+                                                                    )
+                                                                }
+                                                                className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-5 py-2.5 text-sm font-bold text-white transition-all duration-200 hover:-translate-y-0.5 hover:bg-emerald-500 active:scale-95"
+                                                            >
+                                                                <Check className="h-4 w-4" strokeWidth={2.5} />
+                                                                Final Approve
+                                                            </button>
+                                                        </>
+                                                    )}
+
+                                                </div>
+                                            )}
+
+                                        </div>
+                                    );
+                                })}
+
+                            </div>
+                        )}
+
+                        {/* HISTORY FOOTER */}
+                        {!loading && filteredRequisitions.length > 0 && (
+                            <div className="border-t border-white/5 bg-[#1a2236]/60 px-5 py-4">
+                                <p className="text-xs text-slate-400">
+                                    Showing {filteredRequisitions.length} of {requisitions.length} requisitions
+                                </p>
+                            </div>
+                        )}
+
+                    </ScrollReveal>
                 </div>
-
             </main>
+
+            {/* ANIMATIONS */}
+            <style>{`
+                @keyframes reqFadeIn {
+                    from {
+                        opacity: 0;
+                        transform: translateY(12px);
+                    }
+                    to {
+                        opacity: 1;
+                        transform: translateY(0);
+                    }
+                }
+
+                .req-fade-in {
+                    animation: reqFadeIn 0.45s cubic-bezier(0.22, 1, 0.36, 1) both;
+                }
+            `}</style>
         </div>
     );
 };

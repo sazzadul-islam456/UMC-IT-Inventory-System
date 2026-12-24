@@ -1,5 +1,16 @@
-
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, useRef } from 'react';
+import {
+    RefreshCw,
+    Laptop,
+    PackageOpen,
+    Wrench,
+    FileText,
+    X,
+    ArrowRight,
+    AlertTriangle,
+    CheckCircle2,
+    History
+} from 'lucide-react';
 import AdminSidebar from '../../components/AdminSidebar.jsx';
 import API_BASE_URL from '../../api.js';
 // ASSET MANAGEMENT PAGE - Search: ASSET MANAGEMENT PAGE
@@ -16,6 +27,83 @@ const getHeaders = () => ({
     'Content-Type': 'application/json',
     Authorization: `Bearer ${localStorage.getItem('pos-token')}`
 });
+
+// SCROLL REVEAL HOOK (Matching Dashboard)
+const useInView = (options = { threshold: 0.08, rootMargin: '0px 0px -20px 0px' }) => {
+    const ref = useRef(null);
+    const [isInView, setIsInView] = useState(false);
+
+    useEffect(() => {
+        const element = ref.current;
+        if (!element) return;
+
+        const observer = new IntersectionObserver(([entry]) => {
+            if (entry.isIntersecting) {
+                setIsInView(true);
+                observer.unobserve(element);
+            }
+        }, options);
+
+        observer.observe(element);
+        return () => observer.disconnect();
+    }, []);
+
+    return [ref, isInView];
+};
+
+const ScrollReveal = ({ children, delay = 0, className = '', direction = 'up' }) => {
+    const [ref, isInView] = useInView();
+
+    const directionClasses = {
+        up: 'translate-y-6',
+        down: '-translate-y-6',
+        left: 'translate-x-6',
+        right: '-translate-x-6',
+        zoom: 'scale-95'
+    };
+
+    return (
+        <div
+            ref={ref}
+            className={`transition-all duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+                isInView
+                    ? 'opacity-100 translate-y-0 translate-x-0 scale-100'
+                    : `opacity-0 ${directionClasses[direction] || 'translate-y-6'}`
+            } ${className}`}
+            style={{ transitionDelay: `${delay}ms` }}
+        >
+            {children}
+        </div>
+    );
+};
+
+// SMOOTH ANIMATED NUMBER COUNTER (Matching Dashboard)
+const AnimatedNumber = ({ value, trigger = true }) => {
+    const target = Number(value) || 0;
+    const [display, setDisplay] = useState(0);
+
+    useEffect(() => {
+        if (!trigger) return;
+        if (target === 0) {
+            setDisplay(0);
+            return;
+        }
+        const duration = 800;
+        const startTime = performance.now();
+
+        const animate = (now) => {
+            const progress = Math.min((now - startTime) / duration, 1);
+            const eased = 1 - Math.pow(1 - progress, 4);
+            setDisplay(Math.round(target * eased));
+            if (progress < 1) requestAnimationFrame(animate);
+        };
+
+        const frameId = requestAnimationFrame(animate);
+        return () => cancelAnimationFrame(frameId);
+    }, [target, trigger]);
+
+    return <>{display.toLocaleString()}</>;
+};
 
 // Get ID from populated or unpopulated MongoDB reference
 const getRelationId = (value) => {
@@ -68,22 +156,23 @@ const formatDateTime = (date) => {
     });
 };
 
+// DARK THEME STATUS BADGE STYLES
 const getStatusStyle = (status) => {
     switch (status) {
         case 'Assigned':
-            return 'bg-blue-100 text-blue-700';
+            return 'bg-blue-500/20 text-blue-300 border border-blue-400/20';
 
         case 'Damaged':
-            return 'bg-red-100 text-red-700';
+            return 'bg-rose-500/20 text-rose-300 border border-rose-400/20';
 
         case 'Under Repair':
-            return 'bg-amber-100 text-amber-700';
+            return 'bg-amber-500/20 text-amber-300 border border-amber-400/20';
 
         case 'Returned':
-            return 'bg-slate-100 text-slate-700';
+            return 'bg-violet-500/20 text-violet-300 border border-violet-400/20';
 
         default:
-            return 'bg-slate-100 text-slate-700';
+            return 'bg-white/10 text-slate-300 border border-white/10';
     }
 };
 
@@ -291,8 +380,6 @@ const AssetManagement = () => {
                     String(value || '').toLowerCase().includes(search)
                 );
 
-            // DEPARTMENT FILTER:
-            // Only assets currently assigned to this department.
             const matchesDepartment =
                 !departmentFilter ||
                 (
@@ -308,7 +395,6 @@ const AssetManagement = () => {
                 !statusFilter ||
                 asset.status === statusFilter;
 
-            // AVAILABLE ASSETS ARE NOT DISPLAYED IN ASSET MANAGEMENT
             const matchesAssetStatus =
                 STATUSES.includes(asset.status);
 
@@ -504,7 +590,7 @@ const AssetManagement = () => {
         if (actionType === 'complete') {
             if (!actionAsset.activeRepairId) {
                 setActionError(
-                    'Repair ID পাওয়া যায়নি। Repair History থেকে Repair ID যাচাই করুন।'
+                    'Repair ID পাওয়া যায়নি। Repair History থেকে Repair ID যাচাই করুন।'
                 );
                 return;
             }
@@ -645,7 +731,7 @@ const AssetManagement = () => {
             );
 
             if (!activeRepair?._id) {
-                window.alert('এই Asset-এর Active Repair Record পাওয়া যায়নি।');
+                window.alert('এই Asset-এর Active Repair Record পাওয়া যায়নি।');
                 return;
             }
 
@@ -659,387 +745,414 @@ const AssetManagement = () => {
         }
     };
 
+    const statCards = [
+        { label: 'Total Assets', value: stats.total, accent: 'bg-blue-400', textColor: 'text-white', labelColor: 'text-slate-400', delay: 0 },
+        { label: 'Assigned', value: stats.assigned, accent: 'bg-sky-400', textColor: 'text-blue-300', labelColor: 'text-blue-300/80', delay: 60 },
+        { label: 'Damaged', value: stats.damaged, accent: 'bg-rose-400', textColor: 'text-rose-300', labelColor: 'text-rose-300/80', delay: 120 },
+        { label: 'Under Repair', value: stats.underRepair, accent: 'bg-amber-400', textColor: 'text-amber-300', labelColor: 'text-amber-300/80', delay: 180 },
+        { label: 'Returned', value: stats.returned, accent: 'bg-violet-400', textColor: 'text-violet-300', labelColor: 'text-violet-300/80', delay: 240 }
+    ];
+
     return (
-        <div className="flex min-h-screen bg-slate-100">
+        <div className="flex min-h-screen bg-[#141a2b] text-white">
             <AdminSidebar />
 
-            <main className="min-w-0 w-full flex-1 px-4 pb-6 pt-20 sm:px-6 sm:pb-8 sm:pt-20 lg:ml-64 lg:px-8 lg:py-8">
+            <main className="min-w-0 w-full flex-1 lg:ml-64">
 
-                {/* PAGE HEADER */}
-                <div className="mb-7 flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
-                    <div>
-                        <p className="mb-1 text-xs font-bold uppercase tracking-widest text-blue-600">
-                            UMC / ADMIN
+                {/* STICKY GLASS TOPBAR */}
+                <header className="sticky top-0 z-20 flex items-center justify-between border-b border-white/5 bg-[#1a2236]/90 px-4 py-4 backdrop-blur-md sm:px-6 lg:px-8">
+                    <div className="min-w-0">
+                        <p className="text-[10px] font-bold uppercase tracking-widest text-amber-400 sm:text-xs">
+                            United Medical College / Admin
                         </p>
-
-                        <h1 className="text-2xl font-bold text-slate-800 sm:text-3xl">
+                        <h2 className="mt-0.5 truncate text-lg font-bold text-white sm:text-xl">
                             Asset Management
-                        </h1>
-
-                        <p className="mt-1 text-sm text-slate-500">
-                            Manage assigned assets, departments, damage and repair records.
-                        </p>
+                        </h2>
                     </div>
 
                     <button
                         type="button"
                         onClick={fetchAssets}
                         disabled={loading}
-                        className="w-full rounded-lg bg-blue-600 px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60 sm:w-auto"
+                        className="group inline-flex items-center justify-center gap-2 rounded-2xl border border-white/10 bg-[#212b42] px-4 py-2.5 text-sm font-bold text-slate-200 transition-all duration-300 hover:border-amber-400 hover:bg-amber-400 hover:text-slate-950 active:scale-95 disabled:cursor-not-allowed disabled:opacity-50"
                     >
-                        {loading ? 'Refreshing...' : '↻ Refresh Assets'}
+                        <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : 'transition-transform duration-500 group-hover:rotate-180'}`} />
+                        <span className="hidden sm:inline">{loading ? 'Refreshing...' : 'Refresh Assets'}</span>
                     </button>
-                </div>
+                </header>
 
-                {/* ERROR MESSAGE */}
-                {error && (
-                    <div className="mb-6 flex flex-col justify-between gap-3 rounded-xl border border-red-200 bg-red-50 p-4 sm:flex-row sm:items-center">
-                        <p className="text-sm text-red-700">{error}</p>
+                <div className="mx-auto max-w-[1600px] p-4 sm:p-6 lg:p-8">
 
-                        <button
-                            type="button"
-                            onClick={fetchAssets}
-                            className="rounded-lg bg-red-600 px-4 py-2 text-sm font-semibold text-white hover:bg-red-700"
-                        >
-                            Try Again
-                        </button>
-                    </div>
-                )}
+                    {/* PAGE INTRO */}
+                    <ScrollReveal className="mb-7">
+                        <div className="mb-2 flex items-center gap-2">
+                            <span className="relative flex h-2.5 w-2.5">
+                                <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-amber-400 opacity-75"></span>
+                                <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-amber-400"></span>
+                            </span>
+                            <p className="text-xs font-bold uppercase tracking-widest text-amber-400">
+                                Live Asset Telemetry
+                            </p>
+                        </div>
 
-                {/* STATISTICS */}
-                <div className="mb-7 grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-5">
+                        <h1 className="text-2xl font-extrabold tracking-tight text-white sm:text-3xl">
+                            Asset Management
+                        </h1>
 
-                    <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
-                        <p className="text-sm font-medium text-slate-500">
-                            Total Assets
+                        <p className="mt-1.5 text-sm text-slate-400">
+                            Manage assigned assets, departments, damage and repair records.
                         </p>
-                        <h2 className="mt-2 text-3xl font-bold text-slate-800">
-                            {stats.total}
-                        </h2>
-                    </div>
+                    </ScrollReveal>
 
-                    <div className="rounded-xl border border-blue-100 bg-white p-4 shadow-sm">
-                        <p className="text-sm font-medium text-blue-600">Assigned</p>
-                        <h2 className="mt-2 text-3xl font-bold text-blue-700">
-                            {stats.assigned}
-                        </h2>
-                    </div>
+                    {/* ERROR MESSAGE */}
+                    {error && (
+                        <div className="mb-6 flex flex-col justify-between gap-3 rounded-2xl border border-rose-400/30 bg-rose-500/10 p-4 sm:flex-row sm:items-center">
+                            <p className="text-sm font-semibold text-rose-300">{error}</p>
 
-                    <div className="rounded-xl border border-red-100 bg-white p-4 shadow-sm">
-                        <p className="text-sm font-medium text-red-600">Damaged</p>
-                        <h2 className="mt-2 text-3xl font-bold text-red-700">
-                            {stats.damaged}
-                        </h2>
-                    </div>
-
-                    <div className="rounded-xl border border-amber-100 bg-white p-4 shadow-sm">
-                        <p className="text-sm font-medium text-amber-600">Under Repair</p>
-                        <h2 className="mt-2 text-3xl font-bold text-amber-700">
-                            {stats.underRepair}
-                        </h2>
-                    </div>
-
-                    <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
-                        <p className="text-sm font-medium text-slate-500">Returned</p>
-                        <h2 className="mt-2 text-3xl font-bold text-slate-700">
-                            {stats.returned}
-                        </h2>
-                    </div>
-
-                </div>
-
-                {/* PRODUCT INVENTORY */}
-                <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-
-                    {/* SECTION HEADER */}
-                    <div className="border-b border-slate-200 p-4 sm:p-5">
-
-                        <div className="mb-4 flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
-                            <div>
-                                <h2 className="text-lg font-bold text-slate-800">
-                                    Product Inventory
-                                </h2>
-
-                                <p className="mt-1 text-xs text-slate-500">
-                                    {departmentFilter
-                                        ? 'Showing assets assigned to the selected department.'
-                                        : 'Same products are grouped together with their individual assets.'}
-                                </p>
-                            </div>
-
-                            <div className="flex flex-wrap gap-2">
-                                <span className="rounded-lg bg-orange-50 px-3 py-2 text-xs font-bold text-orange-700">
-                                    {productStats.products} Products
-                                </span>
-
-                                <span className="rounded-lg bg-blue-50 px-3 py-2 text-xs font-bold text-blue-700">
-                                    {productStats.assets} Assets
-                                </span>
-                            </div>
-                        </div>
-
-                        {/* SEARCH AND FILTERS */}
-                        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
-
-                            <input
-                                type="text"
-                                value={searchTerm}
-                                onChange={(e) => setSearchTerm(e.target.value)}
-                                placeholder="Search Product, Asset ID, Serial..."
-                                className="w-full min-w-0 rounded-lg border border-slate-300 px-4 py-2.5 text-sm outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
-                            />
-
-                            <select
-                                value={departmentFilter}
-                                onChange={handleDepartmentChange}
-                                className="w-full min-w-0 rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm outline-none focus:border-blue-500"
-                            >
-                                <option value="">All Departments</option>
-
-                                {departments.map((department) => (
-                                    <option key={department._id} value={department._id}>
-                                        {department.name}
-                                    </option>
-                                ))}
-                            </select>
-
-                            <select
-                                value={roomFilter}
-                                onChange={(e) => setRoomFilter(e.target.value)}
-                                disabled={
-                                    Boolean(departmentFilter) &&
-                                    filteredRooms.length === 0
-                                }
-                                className="w-full min-w-0 rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm outline-none focus:border-blue-500 disabled:cursor-not-allowed disabled:bg-slate-100"
-                            >
-                                <option value="">All Rooms</option>
-
-                                {filteredRooms.map((room) => (
-                                    <option key={room._id} value={room._id}>
-                                        {room.name}
-                                        {room.roomNumber ? ` (${room.roomNumber})` : ''}
-                                    </option>
-                                ))}
-                            </select>
-
-                            <select
-                                value={statusFilter}
-                                onChange={(e) => setStatusFilter(e.target.value)}
-                                className="w-full min-w-0 rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm outline-none focus:border-blue-500"
-                            >
-                                <option value="">All Statuses</option>
-
-                                {(departmentFilter
-                                    ? DEPARTMENT_ASSET_STATUSES
-                                    : STATUSES
-                                ).map((status) => (
-                                    <option key={status} value={status}>
-                                        {status}
-                                    </option>
-                                ))}
-                            </select>
-
-                        </div>
-
-                        {(searchTerm || departmentFilter || roomFilter || statusFilter) && (
                             <button
                                 type="button"
-                                onClick={clearFilters}
-                                className="mt-3 text-sm font-semibold text-blue-600 hover:text-blue-800"
+                                onClick={fetchAssets}
+                                className="rounded-xl bg-rose-500 px-4 py-2 text-sm font-bold text-white transition-colors hover:bg-rose-400"
                             >
-                                Clear All Filters
+                                Try Again
                             </button>
-                        )}
+                        </div>
+                    )}
 
-                        {departmentFilter && (
-                            <p className="mt-3 rounded-lg border border-blue-100 bg-blue-50 px-3 py-2 text-xs text-blue-700">
-                                Department view shows currently assigned, damaged and under-repair assets only.
-                            </p>
-                        )}
-
+                    {/* STATISTICS */}
+                    <div className="mb-8 grid grid-cols-2 gap-4 sm:grid-cols-3 xl:grid-cols-5">
+                        {statCards.map((card) => (
+                            <ScrollReveal
+                                key={card.label}
+                                delay={card.delay}
+                                className="group relative overflow-hidden rounded-3xl border border-white/5 bg-[#212b42] p-5 transition-all duration-500 hover:-translate-y-1 hover:border-white/15 hover:bg-[#26324d]"
+                            >
+                                <div className={`absolute left-0 top-0 h-1 w-full ${card.accent} opacity-80`} />
+                                <div className="flex items-center justify-between">
+                                    <p className={`text-xs font-semibold uppercase tracking-wider ${card.labelColor}`}>
+                                        {card.label}
+                                    </p>
+                                    <span className="inline-flex h-2 w-2 rounded-full bg-emerald-400 opacity-75" />
+                                </div>
+                                <h2 className={`mt-3 text-3xl font-extrabold tracking-tight ${card.textColor}`}>
+                                    <AnimatedNumber value={card.value} />
+                                </h2>
+                            </ScrollReveal>
+                        ))}
                     </div>
 
-                    {/* PRODUCT CARD CONTENT */}
-                    <div className="p-4 sm:p-5">
+                    {/* PRODUCT INVENTORY */}
+                    <ScrollReveal
+                        delay={120}
+                        className="overflow-hidden rounded-3xl border border-white/5 bg-[#212b42]"
+                    >
 
-                        {loading && assets.length === 0 ? (
-                            <div className="py-16 text-center">
-                                <div className="mx-auto mb-4 h-9 w-9 animate-spin rounded-full border-4 border-blue-600 border-t-transparent"></div>
-                                <p className="text-sm text-slate-500">Loading assets...</p>
-                            </div>
-                        ) : groupedAssets.length === 0 ? (
-                            <div className="py-16 text-center">
-                                <div className="mb-4 text-5xl">📦</div>
-                                <h3 className="font-bold text-slate-700">No Assets Found</h3>
-                                <p className="mt-2 text-sm text-slate-400">
-                                    {departmentFilter
-                                        ? 'No currently assigned assets were found in this department.'
-                                        : 'No assigned, damaged, under-repair or returned assets found.'}
-                                </p>
-                            </div>
-                        ) : (
-                            <>
-                                <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-                                    <p className="text-sm font-semibold text-slate-700">
-                                        Product Groups
-                                    </p>
-                                    <p className="text-xs text-slate-400">
-                                        Showing {groupedAssets.length} product(s) with {filteredAssets.length} asset(s)
+                        {/* SECTION HEADER */}
+                        <div className="border-b border-white/5 p-5 sm:p-6">
+
+                            <div className="mb-5 flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+                                <div>
+                                    <div className="flex items-center gap-2.5">
+                                        <span className="h-6 w-1.5 rounded-full bg-amber-400 shadow-[0_0_10px_rgba(251,191,36,0.4)]" />
+                                        <h2 className="text-lg font-bold text-white">
+                                            Product Inventory
+                                        </h2>
+                                    </div>
+
+                                    <p className="ml-4 mt-1.5 text-xs text-slate-400">
+                                        {departmentFilter
+                                            ? 'Showing assets assigned to the selected department.'
+                                            : 'Same products are grouped together with their individual assets.'}
                                     </p>
                                 </div>
 
-                                <div className="grid grid-cols-1 gap-5 md:grid-cols-2 2xl:grid-cols-3">
+                                <div className="flex flex-wrap gap-2">
+                                    <span className="rounded-xl border border-amber-400/20 bg-amber-400/15 px-3.5 py-2 text-xs font-bold text-amber-300">
+                                        {productStats.products} Products
+                                    </span>
 
-                                    {groupedAssets.map((group) => {
-                                        const product = group.product;
-                                        const productAssets = group.assets;
-                                        const counts = getProductCounts(productAssets);
+                                    <span className="rounded-xl border border-blue-400/20 bg-blue-500/20 px-3.5 py-2 text-xs font-bold text-blue-300">
+                                        {productStats.assets} Assets
+                                    </span>
+                                </div>
+                            </div>
 
-                                        return (
-                                            <div
-                                                key={group.key}
-                                                className="group flex flex-col overflow-hidden rounded-2xl border border-orange-200 border-l-4 border-l-orange-500 bg-white shadow-sm transition-all duration-200 hover:-translate-y-1 hover:shadow-lg"
-                                            >
+                            {/* SEARCH AND FILTERS */}
+                            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
 
-                                                <div className="border-b border-slate-100 bg-gradient-to-r from-orange-50/70 to-white p-5">
-                                                    <div className="mb-3 flex items-start justify-between gap-3">
-                                                        <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-blue-100 text-2xl">
-                                                            💻
+                                <input
+                                    type="text"
+                                    value={searchTerm}
+                                    onChange={(e) => setSearchTerm(e.target.value)}
+                                    placeholder="Search Product, Asset ID, Serial..."
+                                    className="w-full min-w-0 rounded-2xl border border-white/10 bg-[#141a2b] px-4 py-3 text-sm text-white placeholder-slate-500 outline-none transition-all duration-200 focus:border-amber-400"
+                                />
+
+                                <select
+                                    value={departmentFilter}
+                                    onChange={handleDepartmentChange}
+                                    className="w-full min-w-0 rounded-2xl border border-white/10 bg-[#141a2b] px-4 py-3 text-sm text-white outline-none transition-all duration-200 focus:border-amber-400"
+                                >
+                                    <option value="">All Departments</option>
+
+                                    {departments.map((department) => (
+                                        <option key={department._id} value={department._id}>
+                                            {department.name}
+                                        </option>
+                                    ))}
+                                </select>
+
+                                <select
+                                    value={roomFilter}
+                                    onChange={(e) => setRoomFilter(e.target.value)}
+                                    disabled={
+                                        Boolean(departmentFilter) &&
+                                        filteredRooms.length === 0
+                                    }
+                                    className="w-full min-w-0 rounded-2xl border border-white/10 bg-[#141a2b] px-4 py-3 text-sm text-white outline-none transition-all duration-200 focus:border-amber-400 disabled:cursor-not-allowed disabled:opacity-40"
+                                >
+                                    <option value="">All Rooms</option>
+
+                                    {filteredRooms.map((room) => (
+                                        <option key={room._id} value={room._id}>
+                                            {room.name}
+                                            {room.roomNumber ? ` (${room.roomNumber})` : ''}
+                                        </option>
+                                    ))}
+                                </select>
+
+                                <select
+                                    value={statusFilter}
+                                    onChange={(e) => setStatusFilter(e.target.value)}
+                                    className="w-full min-w-0 rounded-2xl border border-white/10 bg-[#141a2b] px-4 py-3 text-sm text-white outline-none transition-all duration-200 focus:border-amber-400"
+                                >
+                                    <option value="">All Statuses</option>
+
+                                    {(departmentFilter
+                                        ? DEPARTMENT_ASSET_STATUSES
+                                        : STATUSES
+                                    ).map((status) => (
+                                        <option key={status} value={status}>
+                                            {status}
+                                        </option>
+                                    ))}
+                                </select>
+
+                            </div>
+
+                            {(searchTerm || departmentFilter || roomFilter || statusFilter) && (
+                                <button
+                                    type="button"
+                                    onClick={clearFilters}
+                                    className="mt-3 text-sm font-bold text-amber-400 transition-colors hover:text-amber-300"
+                                >
+                                    Clear All Filters
+                                </button>
+                            )}
+
+                            {departmentFilter && (
+                                <p className="mt-3 rounded-2xl border border-blue-400/20 bg-blue-500/10 px-4 py-2.5 text-xs text-blue-300">
+                                    Department view shows currently assigned, damaged and under-repair assets only.
+                                </p>
+                            )}
+
+                        </div>
+
+                        {/* PRODUCT CARD CONTENT */}
+                        <div className="p-5 sm:p-6">
+
+                            {loading && assets.length === 0 ? (
+                                <div className="py-16 text-center">
+                                    <div className="mx-auto mb-4 h-12 w-12 animate-spin rounded-full border-4 border-white/10 border-t-amber-400"></div>
+                                    <p className="animate-pulse text-sm font-medium text-slate-400">Loading assets...</p>
+                                </div>
+                            ) : groupedAssets.length === 0 ? (
+                                <div className="py-16 text-center">
+                                    <div className="mb-4 flex justify-center">
+                                        <PackageOpen className="h-14 w-14 text-slate-600" />
+                                    </div>
+                                    <h3 className="text-lg font-bold text-white">No Assets Found</h3>
+                                    <p className="mt-2 text-sm text-slate-400">
+                                        {departmentFilter
+                                            ? 'No currently assigned assets were found in this department.'
+                                            : 'No assigned, damaged, under-repair or returned assets found.'}
+                                    </p>
+                                </div>
+                            ) : (
+                                <>
+                                    <div className="mb-5 flex flex-wrap items-center justify-between gap-2">
+                                        <p className="text-sm font-bold text-slate-200">
+                                            Product Groups
+                                        </p>
+                                        <p className="text-xs text-slate-400">
+                                            Showing {groupedAssets.length} product(s) with {filteredAssets.length} asset(s)
+                                        </p>
+                                    </div>
+
+                                    <div className="grid grid-cols-1 gap-5 md:grid-cols-2 2xl:grid-cols-3">
+
+                                        {groupedAssets.map((group, index) => {
+                                            const product = group.product;
+                                            const productAssets = group.assets;
+                                            const counts = getProductCounts(productAssets);
+
+                                            return (
+                                                <ScrollReveal
+                                                    key={group.key}
+                                                    delay={Math.min(index * 60, 360)}
+                                                    direction="zoom"
+                                                    className="group relative flex flex-col overflow-hidden rounded-3xl border border-white/5 bg-[#1a2236] transition-all duration-300 hover:-translate-y-1 hover:border-amber-400/30 hover:shadow-[0_12px_40px_rgba(0,0,0,0.35)]"
+                                                >
+                                                    <div className="absolute left-0 top-0 h-1 w-full bg-amber-400 opacity-80" />
+
+                                                    <div className="border-b border-white/5 bg-gradient-to-br from-[#26324d]/80 to-transparent p-5">
+                                                        <div className="mb-3 flex items-start justify-between gap-3">
+                                                            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-amber-400/15 text-amber-300 transition-all duration-300 group-hover:rotate-6 group-hover:scale-110">
+                                                                <Laptop className="h-6 w-6" />
+                                                            </div>
+
+                                                            <span className="rounded-full border border-blue-400/20 bg-blue-500/20 px-3 py-1.5 text-xs font-bold text-blue-300">
+                                                                {productAssets.length} Asset{productAssets.length !== 1 ? 's' : ''}
+                                                            </span>
                                                         </div>
 
-                                                        <span className="rounded-full border border-blue-100 bg-blue-50 px-3 py-1.5 text-xs font-bold text-blue-700">
-                                                            {productAssets.length} Asset{productAssets.length !== 1 ? 's' : ''}
-                                                        </span>
-                                                    </div>
+                                                        <h3 className="break-words text-lg font-bold text-white">
+                                                            {product.name}
+                                                        </h3>
 
-                                                    <h3 className="break-words text-lg font-bold text-blue-900">
-                                                        {product.name}
-                                                    </h3>
-
-                                                    <p className="mt-1 text-sm text-slate-500">
-                                                        {[product.brand, product.model].filter(Boolean).join(' / ') || 'No brand/model information'}
-                                                    </p>
-
-                                                    {product.sku && (
-                                                        <p className="mt-2 inline-flex rounded-md bg-white px-2.5 py-1 text-xs font-semibold text-slate-500 ring-1 ring-slate-200">
-                                                            SKU: {product.sku}
+                                                        <p className="mt-1 text-sm text-slate-400">
+                                                            {[product.brand, product.model].filter(Boolean).join(' / ') || 'No brand/model information'}
                                                         </p>
-                                                    )}
-                                                </div>
 
-                                                {/* PRODUCT STATUS COUNTS */}
-                                                <div className="grid grid-cols-2 gap-2 p-4">
-
-                                                    <div className="rounded-xl border border-blue-100 bg-blue-50/70 p-3">
-                                                        <p className="text-xs font-medium text-blue-600">Assigned</p>
-                                                        <p className="mt-1 text-2xl font-bold text-blue-800">
-                                                            {counts.assigned}
-                                                        </p>
-                                                    </div>
-
-                                                    <div className="rounded-xl border border-red-100 bg-red-50/70 p-3">
-                                                        <p className="text-xs font-medium text-red-600">Damaged</p>
-                                                        <p className="mt-1 text-2xl font-bold text-red-700">
-                                                            {counts.damaged}
-                                                        </p>
-                                                    </div>
-
-                                                    <div className="rounded-xl border border-amber-100 bg-amber-50/70 p-3">
-                                                        <p className="text-xs font-medium text-amber-600">Under Repair</p>
-                                                        <p className="mt-1 text-2xl font-bold text-amber-700">
-                                                            {counts.underRepair}
-                                                        </p>
-                                                    </div>
-
-                                                    <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
-                                                        <p className="text-xs font-medium text-slate-500">Returned</p>
-                                                        <p className="mt-1 text-2xl font-bold text-slate-700">
-                                                            {counts.returned}
-                                                        </p>
-                                                    </div>
-
-                                                </div>
-
-                                                {/* ASSET PREVIEW */}
-                                                <div className="flex-1 px-4 pb-4">
-                                                    <div className="mb-3 flex items-center justify-between">
-                                                        <h4 className="text-sm font-bold text-slate-700">Asset Preview</h4>
-                                                        <span className="text-xs text-slate-400">Latest IDs</span>
-                                                    </div>
-
-                                                    <div className="space-y-2">
-                                                        {productAssets.slice(0, 2).map((asset) => (
-                                                            <div
-                                                                key={asset._id}
-                                                                className="rounded-lg border border-slate-100 bg-slate-50 p-3"
-                                                            >
-                                                                <div className="flex items-center justify-between gap-2">
-                                                                    <p className="min-w-0 break-all text-xs font-bold text-blue-700">
-                                                                        {asset.assetId || 'No Asset ID'}
-                                                                    </p>
-
-                                                                    <span className={`shrink-0 rounded-full px-2 py-1 text-[10px] font-bold ${getStatusStyle(asset.status)}`}>
-                                                                        {asset.status || 'Unknown'}
-                                                                    </span>
-                                                                </div>
-
-                                                                <p className="mt-1 truncate text-xs text-slate-500">
-                                                                    Serial: {asset.serialNumber || 'N/A'}
-                                                                </p>
-                                                            </div>
-                                                        ))}
-
-                                                        {productAssets.length > 2 && (
-                                                            <p className="pt-1 text-center text-xs font-medium text-slate-400">
-                                                                + {productAssets.length - 2} more asset(s)
+                                                        {product.sku && (
+                                                            <p className="mt-2.5 inline-flex rounded-lg border border-white/10 bg-[#141a2b] px-2.5 py-1 text-xs font-semibold text-slate-300">
+                                                                SKU: {product.sku}
                                                             </p>
                                                         )}
                                                     </div>
-                                                </div>
 
-                                                <div className="border-t border-slate-100 bg-slate-50 p-4">
-                                                    <button
-                                                        type="button"
-                                                        onClick={() => openProductDetails(group)}
-                                                        className="w-full rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-blue-700"
-                                                    >
-                                                        View All Assets →
-                                                    </button>
-                                                </div>
+                                                    {/* PRODUCT STATUS COUNTS */}
+                                                    <div className="grid grid-cols-2 gap-2.5 p-4">
 
-                                            </div>
-                                        );
-                                    })}
+                                                        <div className="rounded-2xl border border-blue-400/15 bg-blue-500/10 p-3 transition-colors hover:bg-blue-500/15">
+                                                            <p className="text-[11px] font-semibold text-blue-300">Assigned</p>
+                                                            <p className="mt-1 text-2xl font-extrabold text-white">
+                                                                {counts.assigned}
+                                                            </p>
+                                                        </div>
 
-                                </div>
-                            </>
-                        )}
+                                                        <div className="rounded-2xl border border-rose-400/15 bg-rose-500/10 p-3 transition-colors hover:bg-rose-500/15">
+                                                            <p className="text-[11px] font-semibold text-rose-300">Damaged</p>
+                                                            <p className="mt-1 text-2xl font-extrabold text-white">
+                                                                {counts.damaged}
+                                                            </p>
+                                                        </div>
 
-                    </div>
+                                                        <div className="rounded-2xl border border-amber-400/15 bg-amber-500/10 p-3 transition-colors hover:bg-amber-500/15">
+                                                            <p className="text-[11px] font-semibold text-amber-300">Under Repair</p>
+                                                            <p className="mt-1 text-2xl font-extrabold text-white">
+                                                                {counts.underRepair}
+                                                            </p>
+                                                        </div>
+
+                                                        <div className="rounded-2xl border border-violet-400/15 bg-violet-500/10 p-3 transition-colors hover:bg-violet-500/15">
+                                                            <p className="text-[11px] font-semibold text-violet-300">Returned</p>
+                                                            <p className="mt-1 text-2xl font-extrabold text-white">
+                                                                {counts.returned}
+                                                            </p>
+                                                        </div>
+
+                                                    </div>
+
+                                                    {/* ASSET PREVIEW */}
+                                                    <div className="flex-1 px-4 pb-4">
+                                                        <div className="mb-3 flex items-center justify-between">
+                                                            <h4 className="text-xs font-bold uppercase tracking-wider text-slate-400">Asset Preview</h4>
+                                                            <span className="text-[11px] text-slate-500">Latest IDs</span>
+                                                        </div>
+
+                                                        <div className="space-y-2">
+                                                            {productAssets.slice(0, 2).map((asset) => (
+                                                                <div
+                                                                    key={asset._id}
+                                                                    className="rounded-2xl border border-white/5 bg-[#141a2b] p-3 transition-colors hover:border-amber-400/20"
+                                                                >
+                                                                    <div className="flex items-center justify-between gap-2">
+                                                                        <p className="min-w-0 break-all text-xs font-bold text-amber-300">
+                                                                            {asset.assetId || 'No Asset ID'}
+                                                                        </p>
+
+                                                                        <span className={`shrink-0 rounded-full px-2.5 py-0.5 text-[10px] font-bold ${getStatusStyle(asset.status)}`}>
+                                                                            {asset.status || 'Unknown'}
+                                                                        </span>
+                                                                    </div>
+
+                                                                    <p className="mt-1 truncate text-xs text-slate-400">
+                                                                        Serial: {asset.serialNumber || 'N/A'}
+                                                                    </p>
+                                                                </div>
+                                                            ))}
+
+                                                            {productAssets.length > 2 && (
+                                                                <p className="pt-1 text-center text-xs font-medium text-slate-500">
+                                                                    + {productAssets.length - 2} more asset(s)
+                                                                </p>
+                                                            )}
+                                                        </div>
+                                                    </div>
+
+                                                    <div className="border-t border-white/5 bg-[#141a2b]/60 p-4">
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => openProductDetails(group)}
+                                                            className="inline-flex w-full items-center justify-center gap-2 rounded-2xl bg-amber-400 px-4 py-3 text-sm font-extrabold text-slate-950 shadow-lg shadow-amber-400/10 transition-all duration-200 hover:bg-amber-300 active:scale-[0.98]"
+                                                        >
+                                                            View All Assets
+                                                            <ArrowRight className="h-4 w-4" />
+                                                        </button>
+                                                    </div>
+
+                                                </ScrollReveal>
+                                            );
+                                        })}
+
+                                    </div>
+                                </>
+                            )}
+
+                        </div>
+                    </ScrollReveal>
                 </div>
+
+                {/* FOOTER */}
+                <footer className="mt-8 border-t border-white/5 bg-[#1a2236] px-5 py-5 text-center sm:px-8">
+                    <p className="text-xs text-slate-500">
+                        © 2026 United Medical College | IT Asset Management System
+                    </p>
+                </footer>
 
                 {/* PRODUCT ASSET DETAILS MODAL */}
                 {selectedProduct && (
                     <div
-                        className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/60 p-3 sm:p-5"
+                        className="animate-fade-in fixed inset-0 z-[100] flex items-center justify-center bg-black/75 p-3 backdrop-blur-sm sm:p-5"
                         onClick={closeProductDetails}
                     >
                         <div
-                            className="max-h-[92vh] w-full max-w-6xl overflow-y-auto rounded-2xl bg-white shadow-2xl"
+                            className="animate-fade-up max-h-[92vh] w-full max-w-6xl overflow-y-auto rounded-3xl border border-white/10 bg-[#1a2236] shadow-2xl"
                             onClick={(e) => e.stopPropagation()}
                         >
 
-                            <div className="sticky top-0 z-10 flex items-center justify-between gap-3 border-b border-slate-200 bg-white p-5">
+                            <div className="sticky top-0 z-10 flex items-center justify-between gap-3 border-b border-white/10 bg-[#1a2236]/95 p-5 backdrop-blur-md">
                                 <div className="min-w-0">
-                                    <p className="text-xs font-bold uppercase tracking-wider text-orange-600">
+                                    <p className="text-xs font-bold uppercase tracking-widest text-amber-400">
                                         Product Asset Details
                                     </p>
 
-                                    <h2 className="mt-1 text-xl font-bold text-blue-900">
+                                    <h2 className="mt-1 text-xl font-bold text-white">
                                         {selectedProduct.product.name}
                                     </h2>
 
-                                    <p className="mt-1 text-sm text-slate-500">
+                                    <p className="mt-1 text-sm text-slate-400">
                                         {[selectedProduct.product.brand, selectedProduct.product.model].filter(Boolean).join(' / ') || 'Product information'}
                                     </p>
                                 </div>
@@ -1047,68 +1160,68 @@ const AssetManagement = () => {
                                 <button
                                     type="button"
                                     onClick={closeProductDetails}
-                                    className="shrink-0 rounded-lg px-3 py-2 text-xl text-slate-500 hover:bg-red-50 hover:text-red-600"
+                                    className="shrink-0 rounded-xl border border-white/10 bg-[#212b42] p-2.5 text-slate-300 transition-colors hover:border-rose-400/40 hover:bg-rose-500/20 hover:text-rose-300"
                                 >
-                                    ×
+                                    <X className="h-5 w-5" />
                                 </button>
                             </div>
 
-                            <div className="grid grid-cols-2 gap-3 border-b border-slate-100 bg-slate-50 p-5 sm:grid-cols-4">
+                            <div className="grid grid-cols-2 gap-3 border-b border-white/5 bg-[#141a2b] p-5 sm:grid-cols-4">
 
-                                <div className="rounded-xl border border-orange-200 bg-white p-3">
-                                    <p className="text-xs text-slate-500">Total Assets</p>
-                                    <p className="mt-1 text-2xl font-bold text-blue-800">
+                                <div className="rounded-2xl border border-white/5 bg-[#212b42] p-4">
+                                    <p className="text-xs text-slate-400">Total Assets</p>
+                                    <p className="mt-1 text-2xl font-extrabold text-white">
                                         {selectedProduct.assets.length}
                                     </p>
                                 </div>
 
-                                <div className="rounded-xl border border-blue-100 bg-white p-3">
-                                    <p className="text-xs text-blue-600">Assigned</p>
-                                    <p className="mt-1 text-2xl font-bold text-blue-700">
+                                <div className="rounded-2xl border border-blue-400/20 bg-blue-500/10 p-4">
+                                    <p className="text-xs text-blue-300">Assigned</p>
+                                    <p className="mt-1 text-2xl font-extrabold text-white">
                                         {getProductCounts(selectedProduct.assets).assigned}
                                     </p>
                                 </div>
 
-                                <div className="rounded-xl border border-red-100 bg-white p-3">
-                                    <p className="text-xs text-red-600">Damaged</p>
-                                    <p className="mt-1 text-2xl font-bold text-red-700">
+                                <div className="rounded-2xl border border-rose-400/20 bg-rose-500/10 p-4">
+                                    <p className="text-xs text-rose-300">Damaged</p>
+                                    <p className="mt-1 text-2xl font-extrabold text-white">
                                         {getProductCounts(selectedProduct.assets).damaged}
                                     </p>
                                 </div>
 
-                                <div className="rounded-xl border border-amber-100 bg-white p-3">
-                                    <p className="text-xs text-amber-600">Under Repair</p>
-                                    <p className="mt-1 text-2xl font-bold text-amber-700">
+                                <div className="rounded-2xl border border-amber-400/20 bg-amber-500/10 p-4">
+                                    <p className="text-xs text-amber-300">Under Repair</p>
+                                    <p className="mt-1 text-2xl font-extrabold text-white">
                                         {getProductCounts(selectedProduct.assets).underRepair}
                                     </p>
                                 </div>
 
                             </div>
 
-                            <div className="p-4 sm:p-5">
+                            <div className="p-5">
                                 <div className="mb-4 flex flex-col justify-between gap-2 sm:flex-row sm:items-center">
                                     <div>
-                                        <h3 className="text-base font-bold text-slate-800">Individual Assets</h3>
-                                        <p className="mt-1 text-xs text-slate-500">All assets belonging to this product.</p>
+                                        <h3 className="text-base font-bold text-white">Individual Assets</h3>
+                                        <p className="mt-1 text-xs text-slate-400">All assets belonging to this product.</p>
                                     </div>
 
-                                    <span className="text-sm font-semibold text-slate-500">
+                                    <span className="text-sm font-semibold text-amber-400">
                                         {selectedProduct.assets.length} asset(s)
                                     </span>
                                 </div>
 
-                                <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
+                                <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
 
                                     {selectedProduct.assets.map((asset, index) => (
                                         <div
                                             key={asset._id}
-                                            className="rounded-xl border border-slate-200 border-l-4 border-l-orange-400 bg-white p-4 transition-colors hover:bg-slate-50"
+                                            className="rounded-2xl border border-white/5 border-l-4 border-l-amber-400 bg-[#212b42] p-4 transition-all duration-200 hover:-translate-y-0.5 hover:border-white/15 hover:bg-[#26324d]"
                                         >
 
                                             <div className="mb-3 flex items-start justify-between gap-3">
                                                 <div className="min-w-0">
                                                     <p className="text-xs font-medium text-slate-400">Asset #{index + 1}</p>
-                                                    <p className="mt-1 break-all text-sm font-bold text-blue-700">
+                                                    <p className="mt-1 break-all text-sm font-bold text-amber-300">
                                                         {asset.assetId || 'N/A'}
                                                     </p>
                                                 </div>
@@ -1121,39 +1234,39 @@ const AssetManagement = () => {
                                             <div className="grid grid-cols-2 gap-3">
                                                 <div>
                                                     <p className="text-xs text-slate-400">Serial Number</p>
-                                                    <p className="mt-1 break-all text-sm font-semibold text-slate-700">
+                                                    <p className="mt-1 break-all text-sm font-semibold text-white">
                                                         {asset.serialNumber || 'N/A'}
                                                     </p>
                                                 </div>
 
                                                 <div>
                                                     <p className="text-xs text-slate-400">Assigned Date</p>
-                                                    <p className="mt-1 text-sm font-semibold text-slate-700">
+                                                    <p className="mt-1 text-sm font-semibold text-white">
                                                         {formatDate(asset.assignedDate)}
                                                     </p>
                                                 </div>
 
                                                 <div>
                                                     <p className="text-xs text-slate-400">Department</p>
-                                                    <p className="mt-1 text-sm font-semibold text-slate-700">
+                                                    <p className="mt-1 text-sm font-semibold text-white">
                                                         {asset.department?.name || 'N/A'}
                                                     </p>
                                                 </div>
 
                                                 <div>
                                                     <p className="text-xs text-slate-400">Room</p>
-                                                    <p className="mt-1 text-sm font-semibold text-slate-700">
+                                                    <p className="mt-1 text-sm font-semibold text-white">
                                                         {asset.room?.name || 'N/A'}
                                                         {asset.room?.roomNumber ? ` (${asset.room.roomNumber})` : ''}
                                                     </p>
                                                 </div>
                                             </div>
 
-                                            <div className="mt-4 border-t border-slate-100 pt-3">
+                                            <div className="mt-4 border-t border-white/5 pt-3">
                                                 <button
                                                     type="button"
                                                     onClick={() => setSelectedAsset(asset)}
-                                                    className="w-full rounded-lg border border-blue-200 bg-blue-50 px-3 py-2 text-xs font-bold text-blue-700 transition-colors hover:bg-blue-100"
+                                                    className="w-full rounded-xl border border-amber-400/30 bg-amber-400/15 px-3 py-2.5 text-xs font-bold text-amber-300 transition-all duration-200 hover:bg-amber-400 hover:text-slate-950 active:scale-[0.98]"
                                                 >
                                                     View Full Details & Manage
                                                 </button>
@@ -1165,11 +1278,11 @@ const AssetManagement = () => {
                                 </div>
                             </div>
 
-                            <div className="flex justify-end border-t border-slate-200 bg-slate-50 p-5">
+                            <div className="flex justify-end border-t border-white/10 bg-[#141a2b] p-5">
                                 <button
                                     type="button"
                                     onClick={closeProductDetails}
-                                    className="rounded-lg bg-slate-800 px-5 py-2.5 text-sm font-semibold text-white hover:bg-slate-700"
+                                    className="rounded-2xl border border-white/10 bg-[#212b42] px-6 py-2.5 text-sm font-bold text-white transition-all hover:bg-white/10 active:scale-95"
                                 >
                                     Close
                                 </button>
@@ -1182,105 +1295,105 @@ const AssetManagement = () => {
                 {/* INDIVIDUAL ASSET DETAILS MODAL */}
                 {selectedAsset && (
                     <div
-                        className="fixed inset-0 z-[110] flex items-center justify-center bg-slate-950/70 p-4"
+                        className="animate-fade-in fixed inset-0 z-[110] flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm"
                         onClick={() => setSelectedAsset(null)}
                     >
                         <div
-                            className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl bg-white shadow-2xl"
+                            className="animate-fade-up max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-3xl border border-white/10 bg-[#1a2236] shadow-2xl"
                             onClick={(e) => e.stopPropagation()}
                         >
 
-                            <div className="flex items-center justify-between border-b border-slate-200 p-5">
+                            <div className="flex items-center justify-between border-b border-white/10 p-5">
                                 <div>
-                                    <p className="text-xs font-bold uppercase tracking-wider text-orange-600">UMC IT ASSET</p>
-                                    <h2 className="mt-1 text-xl font-bold text-blue-900">Asset Details</h2>
+                                    <p className="text-xs font-bold uppercase tracking-widest text-amber-400">UMC IT ASSET</p>
+                                    <h2 className="mt-1 text-xl font-bold text-white">Asset Details</h2>
                                 </div>
 
                                 <button
                                     type="button"
                                     onClick={() => setSelectedAsset(null)}
-                                    className="rounded-lg px-3 py-2 text-xl text-slate-500 hover:bg-slate-100 hover:text-slate-800"
+                                    className="rounded-xl border border-white/10 bg-[#212b42] p-2.5 text-slate-300 transition-colors hover:bg-white/10 hover:text-white"
                                 >
-                                    ×
+                                    <X className="h-5 w-5" />
                                 </button>
                             </div>
 
-                            <div className="grid grid-cols-1 gap-4 p-5 sm:grid-cols-2">
+                            <div className="grid grid-cols-1 gap-3.5 p-5 sm:grid-cols-2">
 
-                                <div className="rounded-lg border border-orange-100 bg-orange-50/50 p-4">
-                                    <p className="text-xs font-medium text-slate-500">Asset ID</p>
-                                    <p className="mt-1 break-all font-bold text-blue-700">
+                                <div className="rounded-2xl border border-amber-400/20 bg-amber-400/10 p-4">
+                                    <p className="text-xs font-medium text-amber-300/80">Asset ID</p>
+                                    <p className="mt-1 break-all font-bold text-amber-300">
                                         {selectedAsset.assetId || 'N/A'}
                                     </p>
                                 </div>
 
-                                <div className="rounded-lg bg-slate-50 p-4">
-                                    <p className="text-xs font-medium text-slate-500">Status</p>
-                                    <span className={`mt-2 inline-flex rounded-full px-3 py-1 text-xs font-semibold ${getStatusStyle(selectedAsset.status)}`}>
+                                <div className="rounded-2xl border border-white/5 bg-[#212b42] p-4">
+                                    <p className="text-xs font-medium text-slate-400">Status</p>
+                                    <span className={`mt-2 inline-flex rounded-full px-3 py-1 text-xs font-bold ${getStatusStyle(selectedAsset.status)}`}>
                                         {selectedAsset.status || 'Unknown'}
                                     </span>
                                 </div>
 
-                                <div className="rounded-lg bg-slate-50 p-4">
-                                    <p className="text-xs font-medium text-slate-500">Asset Name</p>
-                                    <p className="mt-1 font-semibold text-slate-800">
+                                <div className="rounded-2xl border border-white/5 bg-[#212b42] p-4">
+                                    <p className="text-xs font-medium text-slate-400">Asset Name</p>
+                                    <p className="mt-1 font-semibold text-white">
                                         {selectedAsset.name || selectedAsset.stockItem?.name || 'N/A'}
                                     </p>
                                 </div>
 
-                                <div className="rounded-lg bg-slate-50 p-4">
-                                    <p className="text-xs font-medium text-slate-500">Serial Number</p>
-                                    <p className="mt-1 break-all font-semibold text-slate-800">
+                                <div className="rounded-2xl border border-white/5 bg-[#212b42] p-4">
+                                    <p className="text-xs font-medium text-slate-400">Serial Number</p>
+                                    <p className="mt-1 break-all font-semibold text-white">
                                         {selectedAsset.serialNumber || 'N/A'}
                                     </p>
                                 </div>
 
-                                <div className="rounded-lg bg-slate-50 p-4">
-                                    <p className="text-xs font-medium text-slate-500">Brand</p>
-                                    <p className="mt-1 font-semibold text-slate-800">
+                                <div className="rounded-2xl border border-white/5 bg-[#212b42] p-4">
+                                    <p className="text-xs font-medium text-slate-400">Brand</p>
+                                    <p className="mt-1 font-semibold text-white">
                                         {selectedAsset.brand || selectedAsset.stockItem?.brand || 'N/A'}
                                     </p>
                                 </div>
 
-                                <div className="rounded-lg bg-slate-50 p-4">
-                                    <p className="text-xs font-medium text-slate-500">Model</p>
-                                    <p className="mt-1 font-semibold text-slate-800">
+                                <div className="rounded-2xl border border-white/5 bg-[#212b42] p-4">
+                                    <p className="text-xs font-medium text-slate-400">Model</p>
+                                    <p className="mt-1 font-semibold text-white">
                                         {selectedAsset.model || selectedAsset.stockItem?.model || 'N/A'}
                                     </p>
                                 </div>
 
-                                <div className="rounded-lg bg-slate-50 p-4">
-                                    <p className="text-xs font-medium text-slate-500">SKU</p>
-                                    <p className="mt-1 break-all font-semibold text-slate-800">
+                                <div className="rounded-2xl border border-white/5 bg-[#212b42] p-4">
+                                    <p className="text-xs font-medium text-slate-400">SKU</p>
+                                    <p className="mt-1 break-all font-semibold text-white">
                                         {selectedAsset.sku || selectedAsset.stockItem?.sku || 'N/A'}
                                     </p>
                                 </div>
 
-                                <div className="rounded-lg bg-slate-50 p-4">
-                                    <p className="text-xs font-medium text-slate-500">Department</p>
-                                    <p className="mt-1 font-semibold text-slate-800">
+                                <div className="rounded-2xl border border-white/5 bg-[#212b42] p-4">
+                                    <p className="text-xs font-medium text-slate-400">Department</p>
+                                    <p className="mt-1 font-semibold text-white">
                                         {selectedAsset.department?.name || 'N/A'}
                                     </p>
                                 </div>
 
-                                <div className="rounded-lg bg-slate-50 p-4">
-                                    <p className="text-xs font-medium text-slate-500">Room</p>
-                                    <p className="mt-1 font-semibold text-slate-800">
+                                <div className="rounded-2xl border border-white/5 bg-[#212b42] p-4">
+                                    <p className="text-xs font-medium text-slate-400">Room</p>
+                                    <p className="mt-1 font-semibold text-white">
                                         {selectedAsset.room?.name || 'N/A'}
                                         {selectedAsset.room?.roomNumber ? ` (${selectedAsset.room.roomNumber})` : ''}
                                     </p>
                                 </div>
 
-                                <div className="rounded-lg bg-slate-50 p-4">
-                                    <p className="text-xs font-medium text-slate-500">Assigned Date</p>
-                                    <p className="mt-1 font-semibold text-slate-800">
+                                <div className="rounded-2xl border border-white/5 bg-[#212b42] p-4">
+                                    <p className="text-xs font-medium text-slate-400">Assigned Date</p>
+                                    <p className="mt-1 font-semibold text-white">
                                         {formatDate(selectedAsset.assignedDate)}
                                     </p>
                                 </div>
 
-                                <div className="rounded-lg bg-slate-50 p-4 sm:col-span-2">
-                                    <p className="text-xs font-medium text-slate-500">Description / Notes</p>
-                                    <p className="mt-1 whitespace-pre-wrap text-sm text-slate-700">
+                                <div className="rounded-2xl border border-white/5 bg-[#212b42] p-4 sm:col-span-2">
+                                    <p className="text-xs font-medium text-slate-400">Description / Notes</p>
+                                    <p className="mt-1 whitespace-pre-wrap text-sm text-slate-200">
                                         {selectedAsset.description || 'No additional notes.'}
                                     </p>
                                 </div>
@@ -1288,19 +1401,20 @@ const AssetManagement = () => {
                             </div>
 
                             {/* DAMAGE AND REPAIR ACTIONS */}
-                            <div className="border-t border-slate-200 bg-slate-50 p-5">
-                                <h3 className="mb-3 text-sm font-bold text-slate-800">
+                            <div className="border-t border-white/10 bg-[#141a2b] p-5">
+                                <h3 className="mb-3 text-sm font-bold text-white">
                                     Damage & Repair Management
                                 </h3>
 
-                                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                                <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
 
                                     {selectedAsset.status === 'Assigned' && (
                                         <button
                                             type="button"
                                             onClick={() => openDamageForm(selectedAsset)}
-                                            className="rounded-lg bg-red-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-red-700"
+                                            className="inline-flex items-center justify-center gap-2 rounded-2xl bg-rose-500 px-4 py-3 text-sm font-bold text-white transition-all hover:bg-rose-400 active:scale-[0.98]"
                                         >
+                                            <AlertTriangle className="h-4 w-4" />
                                             Mark as Damaged
                                         </button>
                                     )}
@@ -1309,8 +1423,9 @@ const AssetManagement = () => {
                                         <button
                                             type="button"
                                             onClick={() => openRepairForm(selectedAsset)}
-                                            className="rounded-lg bg-amber-500 px-4 py-2.5 text-sm font-semibold text-white hover:bg-amber-600"
+                                            className="inline-flex items-center justify-center gap-2 rounded-2xl bg-amber-400 px-4 py-3 text-sm font-extrabold text-slate-950 transition-all hover:bg-amber-300 active:scale-[0.98]"
                                         >
+                                            <Wrench className="h-4 w-4" />
                                             Send to Repair
                                         </button>
                                     )}
@@ -1319,8 +1434,9 @@ const AssetManagement = () => {
                                         <button
                                             type="button"
                                             onClick={() => getActiveRepairId(selectedAsset)}
-                                            className="rounded-lg bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-emerald-700"
+                                            className="inline-flex items-center justify-center gap-2 rounded-2xl bg-emerald-500 px-4 py-3 text-sm font-bold text-white transition-all hover:bg-emerald-400 active:scale-[0.98]"
                                         >
+                                            <CheckCircle2 className="h-4 w-4" />
                                             Complete Repair
                                         </button>
                                     )}
@@ -1328,27 +1444,29 @@ const AssetManagement = () => {
                                     <button
                                         type="button"
                                         onClick={() => openHistory(selectedAsset, 'repair')}
-                                        className="rounded-lg border border-blue-200 bg-blue-50 px-4 py-2.5 text-sm font-semibold text-blue-700 hover:bg-blue-100"
+                                        className="inline-flex items-center justify-center gap-2 rounded-2xl border border-blue-400/20 bg-blue-500/15 px-4 py-3 text-sm font-bold text-blue-300 transition-all hover:bg-blue-500/25 active:scale-[0.98]"
                                     >
+                                        <History className="h-4 w-4" />
                                         Repair History
                                     </button>
 
                                     <button
                                         type="button"
                                         onClick={() => openHistory(selectedAsset, 'damage')}
-                                        className="rounded-lg border border-red-200 bg-red-50 px-4 py-2.5 text-sm font-semibold text-red-700 hover:bg-red-100"
+                                        className="inline-flex items-center justify-center gap-2 rounded-2xl border border-rose-400/20 bg-rose-500/15 px-4 py-3 text-sm font-bold text-rose-300 transition-all hover:bg-rose-500/25 active:scale-[0.98]"
                                     >
+                                        <FileText className="h-4 w-4" />
                                         Damage History
                                     </button>
 
                                 </div>
                             </div>
 
-                            <div className="flex justify-end border-t border-slate-200 p-5">
+                            <div className="flex justify-end border-t border-white/10 p-5">
                                 <button
                                     type="button"
                                     onClick={() => setSelectedAsset(null)}
-                                    className="rounded-lg bg-slate-800 px-5 py-2.5 text-sm font-semibold text-white hover:bg-slate-700"
+                                    className="rounded-2xl border border-white/10 bg-[#212b42] px-6 py-2.5 text-sm font-bold text-white transition-all hover:bg-white/10 active:scale-95"
                                 >
                                     Close
                                 </button>
@@ -1360,22 +1478,22 @@ const AssetManagement = () => {
 
                 {/* DAMAGE / REPAIR ACTION MODAL */}
                 {actionType && actionAsset && (
-                    <div className="fixed inset-0 z-[130] flex items-center justify-center bg-slate-950/70 p-4">
-                        <div className="max-h-[90vh] w-full max-w-xl overflow-y-auto rounded-2xl bg-white shadow-2xl">
+                    <div className="animate-fade-in fixed inset-0 z-[130] flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm">
+                        <div className="animate-fade-up max-h-[90vh] w-full max-w-xl overflow-y-auto rounded-3xl border border-white/10 bg-[#1a2236] shadow-2xl">
 
-                            <div className="flex items-center justify-between border-b border-slate-200 p-5">
+                            <div className="flex items-center justify-between border-b border-white/10 p-5">
                                 <div>
-                                    <p className="text-xs font-bold uppercase tracking-wider text-orange-600">
+                                    <p className="text-xs font-bold uppercase tracking-widest text-amber-400">
                                         Asset Management
                                     </p>
 
-                                    <h2 className="mt-1 text-xl font-bold text-slate-800">
+                                    <h2 className="mt-1 text-xl font-bold text-white">
                                         {actionType === 'damage' && 'Mark Asset as Damaged'}
                                         {actionType === 'repair' && 'Send Asset to Repair'}
                                         {actionType === 'complete' && 'Complete Repair'}
                                     </h2>
 
-                                    <p className="mt-1 text-xs text-slate-500">
+                                    <p className="mt-1 text-xs text-slate-400">
                                         {actionAsset.assetId} · {actionAsset.serialNumber || 'No Serial Number'}
                                     </p>
                                 </div>
@@ -1383,16 +1501,16 @@ const AssetManagement = () => {
                                 <button
                                     type="button"
                                     onClick={resetActionForm}
-                                    className="rounded-lg px-3 py-2 text-xl text-slate-500 hover:bg-slate-100"
+                                    className="rounded-xl border border-white/10 bg-[#212b42] p-2.5 text-slate-300 transition-colors hover:bg-white/10"
                                 >
-                                    ×
+                                    <X className="h-5 w-5" />
                                 </button>
                             </div>
 
                             <form onSubmit={submitAssetAction} className="space-y-4 p-5">
 
                                 {actionError && (
-                                    <div className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">
+                                    <div className="rounded-2xl border border-rose-400/30 bg-rose-500/10 p-3.5 text-sm font-semibold text-rose-300">
                                         {actionError}
                                     </div>
                                 )}
@@ -1400,7 +1518,7 @@ const AssetManagement = () => {
                                 {actionType === 'damage' && (
                                     <>
                                         <div>
-                                            <label className="mb-1 block text-sm font-semibold text-slate-700">
+                                            <label className="mb-1.5 block text-xs font-bold uppercase tracking-wider text-slate-400">
                                                 Damage Description *
                                             </label>
                                             <textarea
@@ -1409,12 +1527,12 @@ const AssetManagement = () => {
                                                 value={damageDescription}
                                                 onChange={(e) => setDamageDescription(e.target.value)}
                                                 placeholder="Describe what happened to this asset..."
-                                                className="w-full rounded-lg border border-slate-300 px-3 py-2.5 text-sm outline-none focus:border-red-500"
+                                                className="w-full rounded-2xl border border-white/10 bg-[#141a2b] px-4 py-3 text-sm text-white placeholder-slate-500 outline-none transition-all focus:border-rose-400"
                                             />
                                         </div>
 
                                         <div>
-                                            <label className="mb-1 block text-sm font-semibold text-slate-700">
+                                            <label className="mb-1.5 block text-xs font-bold uppercase tracking-wider text-slate-400">
                                                 Additional Notes
                                             </label>
                                             <textarea
@@ -1422,7 +1540,7 @@ const AssetManagement = () => {
                                                 value={damageNotes}
                                                 onChange={(e) => setDamageNotes(e.target.value)}
                                                 placeholder="Optional notes..."
-                                                className="w-full rounded-lg border border-slate-300 px-3 py-2.5 text-sm outline-none focus:border-red-500"
+                                                className="w-full rounded-2xl border border-white/10 bg-[#141a2b] px-4 py-3 text-sm text-white placeholder-slate-500 outline-none transition-all focus:border-rose-400"
                                             />
                                         </div>
                                     </>
@@ -1431,7 +1549,7 @@ const AssetManagement = () => {
                                 {actionType === 'repair' && (
                                     <>
                                         <div>
-                                            <label className="mb-1 block text-sm font-semibold text-slate-700">
+                                            <label className="mb-1.5 block text-xs font-bold uppercase tracking-wider text-slate-400">
                                                 Problem / Issue Description *
                                             </label>
                                             <textarea
@@ -1440,36 +1558,36 @@ const AssetManagement = () => {
                                                 value={issueDescription}
                                                 onChange={(e) => setIssueDescription(e.target.value)}
                                                 placeholder="Describe the problem..."
-                                                className="w-full rounded-lg border border-slate-300 px-3 py-2.5 text-sm outline-none focus:border-amber-500"
+                                                className="w-full rounded-2xl border border-white/10 bg-[#141a2b] px-4 py-3 text-sm text-white placeholder-slate-500 outline-none transition-all focus:border-amber-400"
                                             />
                                         </div>
 
                                         <div>
-                                            <label className="mb-1 block text-sm font-semibold text-slate-700">
+                                            <label className="mb-1.5 block text-xs font-bold uppercase tracking-wider text-slate-400">
                                                 Repair Provider
                                             </label>
                                             <input
                                                 value={repairProvider}
                                                 onChange={(e) => setRepairProvider(e.target.value)}
                                                 placeholder="Repair shop / company"
-                                                className="w-full rounded-lg border border-slate-300 px-3 py-2.5 text-sm outline-none focus:border-amber-500"
+                                                className="w-full rounded-2xl border border-white/10 bg-[#141a2b] px-4 py-3 text-sm text-white placeholder-slate-500 outline-none transition-all focus:border-amber-400"
                                             />
                                         </div>
 
                                         <div>
-                                            <label className="mb-1 block text-sm font-semibold text-slate-700">
+                                            <label className="mb-1.5 block text-xs font-bold uppercase tracking-wider text-slate-400">
                                                 Technician
                                             </label>
                                             <input
                                                 value={technician}
                                                 onChange={(e) => setTechnician(e.target.value)}
                                                 placeholder="Technician name"
-                                                className="w-full rounded-lg border border-slate-300 px-3 py-2.5 text-sm outline-none focus:border-amber-500"
+                                                className="w-full rounded-2xl border border-white/10 bg-[#141a2b] px-4 py-3 text-sm text-white placeholder-slate-500 outline-none transition-all focus:border-amber-400"
                                             />
                                         </div>
 
                                         <div>
-                                            <label className="mb-1 block text-sm font-semibold text-slate-700">
+                                            <label className="mb-1.5 block text-xs font-bold uppercase tracking-wider text-slate-400">
                                                 Estimated Cost
                                             </label>
                                             <input
@@ -1477,12 +1595,12 @@ const AssetManagement = () => {
                                                 min="0"
                                                 value={estimatedCost}
                                                 onChange={(e) => setEstimatedCost(e.target.value)}
-                                                className="w-full rounded-lg border border-slate-300 px-3 py-2.5 text-sm outline-none focus:border-amber-500"
+                                                className="w-full rounded-2xl border border-white/10 bg-[#141a2b] px-4 py-3 text-sm text-white outline-none transition-all focus:border-amber-400"
                                             />
                                         </div>
 
                                         <div>
-                                            <label className="mb-1 block text-sm font-semibold text-slate-700">
+                                            <label className="mb-1.5 block text-xs font-bold uppercase tracking-wider text-slate-400">
                                                 Notes
                                             </label>
                                             <textarea
@@ -1490,7 +1608,7 @@ const AssetManagement = () => {
                                                 value={repairNotes}
                                                 onChange={(e) => setRepairNotes(e.target.value)}
                                                 placeholder="Additional notes..."
-                                                className="w-full rounded-lg border border-slate-300 px-3 py-2.5 text-sm outline-none focus:border-amber-500"
+                                                className="w-full rounded-2xl border border-white/10 bg-[#141a2b] px-4 py-3 text-sm text-white placeholder-slate-500 outline-none transition-all focus:border-amber-400"
                                             />
                                         </div>
                                     </>
@@ -1499,13 +1617,13 @@ const AssetManagement = () => {
                                 {actionType === 'complete' && (
                                     <>
                                         <div>
-                                            <label className="mb-1 block text-sm font-semibold text-slate-700">
+                                            <label className="mb-1.5 block text-xs font-bold uppercase tracking-wider text-slate-400">
                                                 Repair Result *
                                             </label>
                                             <select
                                                 value={repairResult}
                                                 onChange={(e) => setRepairResult(e.target.value)}
-                                                className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm outline-none focus:border-emerald-500"
+                                                className="w-full rounded-2xl border border-white/10 bg-[#141a2b] px-4 py-3 text-sm text-white outline-none transition-all focus:border-emerald-400"
                                             >
                                                 <option value="Successful">Successful - Return to Stock</option>
                                                 <option value="Unsuccessful">Unsuccessful - Mark Damaged</option>
@@ -1513,7 +1631,7 @@ const AssetManagement = () => {
                                         </div>
 
                                         <div>
-                                            <label className="mb-1 block text-sm font-semibold text-slate-700">
+                                            <label className="mb-1.5 block text-xs font-bold uppercase tracking-wider text-slate-400">
                                                 Actual Repair Cost
                                             </label>
                                             <input
@@ -1521,12 +1639,12 @@ const AssetManagement = () => {
                                                 min="0"
                                                 value={actualCost}
                                                 onChange={(e) => setActualCost(e.target.value)}
-                                                className="w-full rounded-lg border border-slate-300 px-3 py-2.5 text-sm outline-none focus:border-emerald-500"
+                                                className="w-full rounded-2xl border border-white/10 bg-[#141a2b] px-4 py-3 text-sm text-white outline-none transition-all focus:border-emerald-400"
                                             />
                                         </div>
 
                                         <div>
-                                            <label className="mb-1 block text-sm font-semibold text-slate-700">
+                                            <label className="mb-1.5 block text-xs font-bold uppercase tracking-wider text-slate-400">
                                                 Repair Result Notes
                                             </label>
                                             <textarea
@@ -1534,28 +1652,28 @@ const AssetManagement = () => {
                                                 value={resultNotes}
                                                 onChange={(e) => setResultNotes(e.target.value)}
                                                 placeholder="Describe the repair result..."
-                                                className="w-full rounded-lg border border-slate-300 px-3 py-2.5 text-sm outline-none focus:border-emerald-500"
+                                                className="w-full rounded-2xl border border-white/10 bg-[#141a2b] px-4 py-3 text-sm text-white placeholder-slate-500 outline-none transition-all focus:border-emerald-400"
                                             />
                                         </div>
 
-                                        <div className={`rounded-lg p-3 text-sm ${
+                                        <div className={`rounded-2xl border p-3.5 text-sm transition-colors duration-200 ${
                                             repairResult === 'Successful'
-                                                ? 'bg-emerald-50 text-emerald-700'
-                                                : 'bg-red-50 text-red-700'
+                                                ? 'border-emerald-400/20 bg-emerald-500/10 text-emerald-300'
+                                                : 'border-rose-400/20 bg-rose-500/10 text-rose-300'
                                         }`}>
                                             {repairResult === 'Successful'
                                                 ? 'Successful হলে Asset Available Stock-এ ফিরে যাবে।'
-                                                : 'Unsuccessful হলে Asset Damaged অবস্থায় থাকবে।'}
+                                                : 'Unsuccessful হলে Asset Damaged অবস্থায় থাকবে।'}
                                         </div>
                                     </>
                                 )}
 
-                                <div className="flex flex-col-reverse gap-2 border-t border-slate-100 pt-4 sm:flex-row sm:justify-end">
+                                <div className="flex flex-col-reverse gap-2.5 border-t border-white/10 pt-4 sm:flex-row sm:justify-end">
                                     <button
                                         type="button"
                                         onClick={resetActionForm}
                                         disabled={actionLoading}
-                                        className="rounded-lg border border-slate-300 px-5 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50"
+                                        className="rounded-2xl border border-white/10 bg-[#212b42] px-5 py-2.5 text-sm font-bold text-slate-200 transition-colors hover:bg-white/10"
                                     >
                                         Cancel
                                     </button>
@@ -1563,12 +1681,12 @@ const AssetManagement = () => {
                                     <button
                                         type="submit"
                                         disabled={actionLoading}
-                                        className={`rounded-lg px-5 py-2.5 text-sm font-semibold text-white disabled:opacity-60 ${
+                                        className={`rounded-2xl px-6 py-2.5 text-sm font-extrabold transition-all active:scale-95 disabled:opacity-50 ${
                                             actionType === 'damage'
-                                                ? 'bg-red-600 hover:bg-red-700'
+                                                ? 'bg-rose-500 text-white hover:bg-rose-400'
                                                 : actionType === 'repair'
-                                                    ? 'bg-amber-500 hover:bg-amber-600'
-                                                    : 'bg-emerald-600 hover:bg-emerald-700'
+                                                    ? 'bg-amber-400 text-slate-950 hover:bg-amber-300'
+                                                    : 'bg-emerald-500 text-white hover:bg-emerald-400'
                                         }`}
                                     >
                                         {actionLoading ? 'Processing...' : 'Confirm'}
@@ -1582,20 +1700,20 @@ const AssetManagement = () => {
 
                 {/* REPAIR / DAMAGE HISTORY MODAL */}
                 {historyType && historyAsset && (
-                    <div className="fixed inset-0 z-[140] flex items-center justify-center bg-slate-950/70 p-4">
-                        <div className="max-h-[90vh] w-full max-w-4xl overflow-y-auto rounded-2xl bg-white shadow-2xl">
+                    <div className="animate-fade-in fixed inset-0 z-[140] flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm">
+                        <div className="animate-fade-up max-h-[90vh] w-full max-w-4xl overflow-y-auto rounded-3xl border border-white/10 bg-[#1a2236] shadow-2xl">
 
-                            <div className="sticky top-0 z-10 flex items-center justify-between gap-3 border-b border-slate-200 bg-white p-5">
+                            <div className="sticky top-0 z-10 flex items-center justify-between gap-3 border-b border-white/10 bg-[#1a2236]/95 p-5 backdrop-blur-md">
                                 <div>
-                                    <p className="text-xs font-bold uppercase tracking-wider text-orange-600">
+                                    <p className="text-xs font-bold uppercase tracking-widest text-amber-400">
                                         {historyAsset.assetId}
                                     </p>
 
-                                    <h2 className="mt-1 text-xl font-bold text-slate-800">
+                                    <h2 className="mt-1 text-xl font-bold text-white">
                                         {historyType === 'repair' ? 'Repair History' : 'Damage History'}
                                     </h2>
 
-                                    <p className="mt-1 text-xs text-slate-500">
+                                    <p className="mt-1 text-xs text-slate-400">
                                         {historyAsset.name || historyAsset.stockItem?.name || 'Asset'}
                                         {' · '}
                                         Serial: {historyAsset.serialNumber || 'N/A'}
@@ -1605,9 +1723,9 @@ const AssetManagement = () => {
                                 <button
                                     type="button"
                                     onClick={closeHistory}
-                                    className="rounded-lg px-3 py-2 text-xl text-slate-500 hover:bg-slate-100"
+                                    className="rounded-xl border border-white/10 bg-[#212b42] p-2.5 text-slate-300 transition-colors hover:bg-white/10"
                                 >
-                                    ×
+                                    <X className="h-5 w-5" />
                                 </button>
                             </div>
 
@@ -1615,18 +1733,20 @@ const AssetManagement = () => {
 
                                 {historyLoading ? (
                                     <div className="py-12 text-center">
-                                        <div className="mx-auto mb-4 h-8 w-8 animate-spin rounded-full border-4 border-blue-600 border-t-transparent"></div>
-                                        <p className="text-sm text-slate-500">Loading history...</p>
+                                        <div className="mx-auto mb-4 h-10 w-10 animate-spin rounded-full border-4 border-white/10 border-t-amber-400"></div>
+                                        <p className="animate-pulse text-sm text-slate-400">Loading history...</p>
                                     </div>
                                 ) : historyError ? (
-                                    <div className="rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-700">
+                                    <div className="rounded-2xl border border-rose-400/30 bg-rose-500/10 p-4 text-sm font-semibold text-rose-300">
                                         {historyError}
                                     </div>
                                 ) : historyType === 'repair' ? (
                                     repairHistory.length === 0 ? (
                                         <div className="py-12 text-center">
-                                            <div className="mb-3 text-4xl">🛠️</div>
-                                            <p className="font-semibold text-slate-700">No Repair History</p>
+                                            <div className="mb-3 flex justify-center">
+                                                <Wrench className="h-12 w-12 text-slate-600" />
+                                            </div>
+                                            <p className="font-bold text-white">No Repair History</p>
                                             <p className="mt-1 text-sm text-slate-400">
                                                 No repair records found for this asset.
                                             </p>
@@ -1636,24 +1756,24 @@ const AssetManagement = () => {
                                             {repairHistory.map((repair) => (
                                                 <div
                                                     key={repair._id}
-                                                    className="rounded-xl border border-slate-200 p-4"
+                                                    className="rounded-2xl border border-white/5 bg-[#212b42] p-4 transition-all hover:border-white/15"
                                                 >
                                                     <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
                                                         <div>
-                                                            <p className="text-sm font-bold text-blue-700">
+                                                            <p className="text-sm font-bold text-amber-300">
                                                                 {repair.repairNumber || 'Repair Record'}
                                                             </p>
-                                                            <p className="mt-1 text-xs text-slate-500">
+                                                            <p className="mt-1 text-xs text-slate-400">
                                                                 Sent: {formatDateTime(repair.sentForRepairAt)}
                                                             </p>
                                                         </div>
 
                                                         <span className={`rounded-full px-3 py-1 text-xs font-bold ${
                                                             repair.status === 'Successful'
-                                                                ? 'bg-emerald-100 text-emerald-700'
+                                                                ? 'border border-emerald-400/20 bg-emerald-500/20 text-emerald-300'
                                                                 : repair.status === 'Unsuccessful'
-                                                                    ? 'bg-red-100 text-red-700'
-                                                                    : 'bg-amber-100 text-amber-700'
+                                                                    ? 'border border-rose-400/20 bg-rose-500/20 text-rose-300'
+                                                                    : 'border border-amber-400/20 bg-amber-500/20 text-amber-300'
                                                         }`}>
                                                             {repair.status || 'Unknown'}
                                                         </span>
@@ -1662,41 +1782,41 @@ const AssetManagement = () => {
                                                     <div className="grid grid-cols-1 gap-3 text-sm sm:grid-cols-2">
                                                         <div>
                                                             <p className="text-xs text-slate-400">Problem Description</p>
-                                                            <p className="mt-1 text-slate-700">{repair.issueDescription || 'N/A'}</p>
+                                                            <p className="mt-1 text-slate-200">{repair.issueDescription || 'N/A'}</p>
                                                         </div>
 
                                                         <div>
                                                             <p className="text-xs text-slate-400">Repair Provider</p>
-                                                            <p className="mt-1 text-slate-700">{repair.repairProvider || 'N/A'}</p>
+                                                            <p className="mt-1 text-slate-200">{repair.repairProvider || 'N/A'}</p>
                                                         </div>
 
                                                         <div>
                                                             <p className="text-xs text-slate-400">Technician</p>
-                                                            <p className="mt-1 text-slate-700">{repair.technician || 'N/A'}</p>
+                                                            <p className="mt-1 text-slate-200">{repair.technician || 'N/A'}</p>
                                                         </div>
 
                                                         <div>
                                                             <p className="text-xs text-slate-400">Estimated Cost / Actual Cost</p>
-                                                            <p className="mt-1 text-slate-700">
+                                                            <p className="mt-1 font-semibold text-white">
                                                                 {repair.estimatedCost ?? 0} / {repair.actualCost ?? 0}
                                                             </p>
                                                         </div>
 
                                                         <div>
                                                             <p className="text-xs text-slate-400">Completed At</p>
-                                                            <p className="mt-1 text-slate-700">{formatDateTime(repair.completedAt)}</p>
+                                                            <p className="mt-1 text-slate-200">{formatDateTime(repair.completedAt)}</p>
                                                         </div>
 
                                                         <div>
                                                             <p className="text-xs text-slate-400">Result Notes</p>
-                                                            <p className="mt-1 text-slate-700">{repair.resultNotes || 'N/A'}</p>
+                                                            <p className="mt-1 text-slate-200">{repair.resultNotes || 'N/A'}</p>
                                                         </div>
                                                     </div>
 
                                                     {repair.notes && (
-                                                        <div className="mt-3 border-t border-slate-100 pt-3">
+                                                        <div className="mt-3 border-t border-white/5 pt-3">
                                                             <p className="text-xs text-slate-400">Additional Notes</p>
-                                                            <p className="mt-1 whitespace-pre-wrap text-sm text-slate-700">{repair.notes}</p>
+                                                            <p className="mt-1 whitespace-pre-wrap text-sm text-slate-200">{repair.notes}</p>
                                                         </div>
                                                     )}
                                                 </div>
@@ -1706,8 +1826,10 @@ const AssetManagement = () => {
                                 ) : (
                                     damageHistory.length === 0 ? (
                                         <div className="py-12 text-center">
-                                            <div className="mb-3 text-4xl">📋</div>
-                                            <p className="font-semibold text-slate-700">No Damage History</p>
+                                            <div className="mb-3 flex justify-center">
+                                                <FileText className="h-12 w-12 text-slate-600" />
+                                            </div>
+                                            <p className="font-bold text-white">No Damage History</p>
                                             <p className="mt-1 text-sm text-slate-400">
                                                 No damage records found for this asset.
                                             </p>
@@ -1717,14 +1839,14 @@ const AssetManagement = () => {
                                             {damageHistory.map((damage) => (
                                                 <div
                                                     key={damage._id}
-                                                    className="rounded-xl border border-red-100 p-4"
+                                                    className="rounded-2xl border border-rose-400/20 bg-[#212b42] p-4 transition-all hover:border-rose-400/40"
                                                 >
                                                     <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-                                                        <p className="text-sm font-bold text-red-700">
+                                                        <p className="text-sm font-bold text-rose-300">
                                                             {damage.source || 'Damage Record'}
                                                         </p>
 
-                                                        <span className="rounded-full bg-red-100 px-3 py-1 text-xs font-bold text-red-700">
+                                                        <span className="rounded-full border border-rose-400/20 bg-rose-500/20 px-3 py-1 text-xs font-bold text-rose-300">
                                                             {damage.source === 'Repair Unsuccessful'
                                                                 ? 'Repair Failed'
                                                                 : 'Manual Damage'}
@@ -1734,17 +1856,17 @@ const AssetManagement = () => {
                                                     <div className="grid grid-cols-1 gap-3 text-sm sm:grid-cols-2">
                                                         <div>
                                                             <p className="text-xs text-slate-400">Damage Date</p>
-                                                            <p className="mt-1 text-slate-700">{formatDateTime(damage.damagedAt)}</p>
+                                                            <p className="mt-1 text-slate-200">{formatDateTime(damage.damagedAt)}</p>
                                                         </div>
 
                                                         <div>
                                                             <p className="text-xs text-slate-400">Previous Status</p>
-                                                            <p className="mt-1 text-slate-700">{damage.previousStatus || 'N/A'}</p>
+                                                            <p className="mt-1 text-slate-200">{damage.previousStatus || 'N/A'}</p>
                                                         </div>
 
                                                         <div className="sm:col-span-2">
                                                             <p className="text-xs text-slate-400">Damage Description</p>
-                                                            <p className="mt-1 whitespace-pre-wrap text-slate-700">
+                                                            <p className="mt-1 whitespace-pre-wrap text-slate-200">
                                                                 {damage.damageDescription || 'No description provided.'}
                                                             </p>
                                                         </div>
@@ -1752,7 +1874,7 @@ const AssetManagement = () => {
                                                         {damage.notes && (
                                                             <div className="sm:col-span-2">
                                                                 <p className="text-xs text-slate-400">Notes</p>
-                                                                <p className="mt-1 whitespace-pre-wrap text-slate-700">{damage.notes}</p>
+                                                                <p className="mt-1 whitespace-pre-wrap text-slate-200">{damage.notes}</p>
                                                             </div>
                                                         )}
                                                     </div>
@@ -1764,11 +1886,11 @@ const AssetManagement = () => {
 
                             </div>
 
-                            <div className="flex justify-end border-t border-slate-200 bg-slate-50 p-5">
+                            <div className="flex justify-end border-t border-white/10 bg-[#141a2b] p-5">
                                 <button
                                     type="button"
                                     onClick={closeHistory}
-                                    className="rounded-lg bg-slate-800 px-5 py-2.5 text-sm font-semibold text-white hover:bg-slate-700"
+                                    className="rounded-2xl border border-white/10 bg-[#212b42] px-6 py-2.5 text-sm font-bold text-white transition-all hover:bg-white/10 active:scale-95"
                                 >
                                     Close
                                 </button>
@@ -1779,6 +1901,36 @@ const AssetManagement = () => {
                 )}
 
             </main>
+
+            <style>{`
+                @keyframes fadeUp {
+                    from {
+                        opacity: 0;
+                        transform: translateY(18px);
+                    }
+                    to {
+                        opacity: 1;
+                        transform: translateY(0);
+                    }
+                }
+
+                @keyframes fadeIn {
+                    from {
+                        opacity: 0;
+                    }
+                    to {
+                        opacity: 1;
+                    }
+                }
+
+                .animate-fade-up {
+                    animation: fadeUp 0.45s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+                }
+
+                .animate-fade-in {
+                    animation: fadeIn 0.25s ease-out forwards;
+                }
+            `}</style>
         </div>
     );
 };

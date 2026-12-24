@@ -1,6 +1,22 @@
-
 import { useState } from 'react';
 import { useNavigate, useLocation } from 'react-router';
+import {
+    LayoutGrid,
+    Users,
+    Boxes,
+    Undo2,
+    Monitor,
+    ClipboardList,
+    Wrench,
+    Building2,
+    DoorOpen,
+    BarChart3,
+    FileText,
+    PieChart,
+    Settings,
+    Menu,
+    LogOut
+} from 'lucide-react';
 import { useAuth } from '../context/AuthContext.jsx';
 
 const AdminSidebar = () => {
@@ -11,19 +27,19 @@ const AdminSidebar = () => {
     const [sidebarOpen, setSidebarOpen] = useState(false);
 
     const menuItems = [
-        { name: 'Dashboard', icon: '▦' },
-        { name: 'User Management', icon: '♙' },
-        { name: 'Stock Inventory', icon: '📦' },
-        { name: 'Supplier Return', icon: '↩' },
-        { name: 'Asset Management', icon: '▣' },
-        { name: 'Assignment Management', icon: '📋' },
-        { name: 'Damage & Repair Management', icon: '🔧' },
-        { name: 'Departments', icon: '▤' },
-        { name: 'Room Management', icon: '🚪' },
-        { name: 'Room Inventory', icon: '📊' },
-        { name: 'Product Requisition', icon: '📄' },
-        { name: 'Reports', icon: '▥' },
-        { name: 'Settings', icon: '⚙' }
+        { name: 'Dashboard', Icon: LayoutGrid },
+        { name: 'User Management', Icon: Users },
+        { name: 'Stock Inventory', Icon: Boxes },
+        { name: 'Supplier Return', Icon: Undo2 },
+        { name: 'Asset Management', Icon: Monitor },
+        { name: 'Assignment Management', Icon: ClipboardList },
+        { name: 'Damage & Repair Management', Icon: Wrench },
+        { name: 'Departments', Icon: Building2 },
+        { name: 'Room Management', Icon: DoorOpen },
+        { name: 'Room Inventory', Icon: BarChart3 },
+        { name: 'Product Requisition', Icon: FileText },
+        { name: 'Reports', Icon: PieChart },
+        { name: 'Settings', Icon: Settings }
     ];
 
     const params = new URLSearchParams(location.search);
@@ -132,10 +148,10 @@ const AdminSidebar = () => {
             <button
                 type="button"
                 onClick={() => setSidebarOpen(true)}
-                className="fixed left-4 top-4 z-30 flex h-10 w-10 items-center justify-center rounded-xl bg-[#101d36] text-xl text-white shadow-lg ring-1 ring-orange-500/30 transition-colors hover:bg-orange-600 lg:hidden"
+                className="fixed left-4 top-4 z-30 flex h-10 w-10 items-center justify-center rounded-xl border border-white/10 bg-[#1a2236] text-amber-400 shadow-lg transition-colors hover:bg-amber-400 hover:text-slate-950 lg:hidden"
                 aria-label="Open sidebar"
             >
-                ☰
+                <Menu className="h-5 w-5" strokeWidth={2.2} />
             </button>
 
             {/* MOBILE OVERLAY */}
@@ -144,29 +160,29 @@ const AdminSidebar = () => {
                     type="button"
                     onClick={() => setSidebarOpen(false)}
                     aria-label="Close sidebar"
-                    className="fixed inset-0 z-40 bg-slate-950/50 lg:hidden"
+                    className="fixed inset-0 z-40 bg-slate-950/75 backdrop-blur-sm lg:hidden"
                 />
             )}
 
             {/* ADMIN SIDEBAR */}
             <aside
-                className={`fixed inset-y-0 left-0 z-50 flex h-screen w-64 flex-col overflow-y-auto overscroll-contain bg-[#101d36] text-white shadow-xl transition-transform duration-300 ${
+                className={`fixed inset-y-0 left-0 z-50 flex h-screen w-64 flex-col overflow-y-auto overscroll-contain border-r border-white/5 bg-[#1a2236] text-white shadow-2xl transition-transform duration-300 ${
                     sidebarOpen ? 'translate-x-0' : '-translate-x-full'
                 } lg:translate-x-0`}
             >
                 {/* SIDEBAR LOGO */}
-                <div className="shrink-0 border-b border-orange-500/20 px-6 py-6">
+                <div className="shrink-0 border-b border-white/5 px-6 py-6">
                     <div className="flex items-center gap-3">
-                        <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-orange-500 text-xl font-bold text-white shadow-lg shadow-orange-500/20">
+                        <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-amber-400 text-xl font-extrabold text-slate-950 shadow-lg shadow-amber-400/20">
                             U
                         </div>
 
                         <div className="min-w-0">
-                            <h2 className="whitespace-nowrap text-sm font-bold tracking-wide">
+                            <h2 className="whitespace-nowrap text-sm font-extrabold tracking-wide text-white">
                                 UMC IT PORTAL
                             </h2>
 
-                            <p className="mt-1 whitespace-nowrap text-xs text-orange-200/70">
+                            <p className="mt-1 whitespace-nowrap text-xs text-slate-400">
                                 Inventory Management
                             </p>
                         </div>
@@ -174,13 +190,14 @@ const AdminSidebar = () => {
                 </div>
 
                 {/* SIDEBAR NAVIGATION */}
-                <nav className="shrink-0 space-y-2 px-4 py-6">
-                    <p className="mb-4 px-3 text-[10px] font-bold uppercase tracking-[0.2em] text-orange-300/70">
+                <nav className="shrink-0 space-y-1.5 px-4 py-6">
+                    <p className="mb-4 px-3 text-[10px] font-bold uppercase tracking-[0.2em] text-amber-400/80">
                         Main Menu
                     </p>
 
                     {menuItems.map((item) => {
                         const isActive = activeMenu === item.name;
+                        const { Icon } = item;
 
                         return (
                             <button
@@ -188,19 +205,20 @@ const AdminSidebar = () => {
                                 type="button"
                                 onClick={() => handleNavigation(item.name)}
                                 aria-current={isActive ? 'page' : undefined}
-                                className={`relative flex w-full items-center gap-3 overflow-hidden whitespace-nowrap rounded-xl px-4 py-3 text-left text-sm font-medium transition-colors duration-200 ${
+                                className={`relative flex w-full items-center gap-3 overflow-hidden whitespace-nowrap rounded-xl px-4 py-3 text-left text-sm font-medium transition-all duration-200 ${
                                     isActive
-                                        ? 'bg-orange-500 text-white shadow-lg shadow-orange-500/20'
-                                        : 'bg-transparent text-slate-300 hover:bg-orange-500/15 hover:text-orange-200'
+                                        ? 'bg-amber-400 font-bold text-slate-950 shadow-lg shadow-amber-400/15'
+                                        : 'bg-transparent text-slate-300 hover:bg-white/5 hover:text-white'
                                 }`}
                             >
                                 {isActive && (
-                                    <span className="absolute inset-y-2 left-0 w-1 rounded-r-full bg-white" />
+                                    <span className="absolute inset-y-2 left-0 w-1 rounded-r-full bg-slate-950" />
                                 )}
 
-                                <span className="flex w-6 shrink-0 items-center justify-center text-lg">
-                                    {item.icon}
-                                </span>
+                                <Icon
+                                    className={`h-4 w-4 shrink-0 ${isActive ? 'text-slate-950' : 'text-amber-400/80'}`}
+                                    strokeWidth={2.2}
+                                />
 
                                 <span className="truncate">
                                     {item.name}
@@ -211,9 +229,9 @@ const AdminSidebar = () => {
                 </nav>
 
                 {/* USER PROFILE & LOGOUT */}
-                <div className="mt-auto shrink-0 border-t border-orange-500/20 p-5">
-                    <div className="mb-4 flex items-center gap-3 rounded-xl border border-orange-500/10 bg-orange-500/10 p-3">
-                        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-orange-500 text-lg font-bold text-white">
+                <div className="mt-auto shrink-0 border-t border-white/5 p-5">
+                    <div className="mb-4 flex items-center gap-3 rounded-2xl border border-white/5 bg-[#141a2b] p-3">
+                        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-amber-400 text-lg font-extrabold text-slate-950">
                             {user?.name?.charAt(0) || 'A'}
                         </div>
 
@@ -222,7 +240,7 @@ const AdminSidebar = () => {
                                 {user?.name || 'Administrator'}
                             </p>
 
-                            <p className="truncate text-xs text-orange-200/60">
+                            <p className="truncate text-xs text-slate-400">
                                 {user?.email || 'Full Access'}
                             </p>
                         </div>
@@ -233,9 +251,9 @@ const AdminSidebar = () => {
                     <button
                         type="button"
                         onClick={handleLogout}
-                        className="flex w-full items-center justify-center gap-2 rounded-xl border border-orange-400/30 bg-orange-500/10 px-4 py-3 text-sm font-semibold text-orange-300 transition-colors duration-200 hover:border-orange-500 hover:bg-orange-500 hover:text-white"
+                        className="flex w-full items-center justify-center gap-2 rounded-xl border border-rose-400/25 bg-rose-500/10 px-4 py-3 text-sm font-semibold text-rose-300 transition-colors duration-200 hover:border-rose-400/40 hover:bg-rose-500/20 hover:text-rose-200"
                     >
-                        <span>↪</span>
+                        <LogOut className="h-4 w-4" strokeWidth={2.2} />
                         Logout
                     </button>
                 </div>
