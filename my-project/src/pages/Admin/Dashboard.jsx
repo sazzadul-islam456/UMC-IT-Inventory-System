@@ -201,7 +201,454 @@ const AnimatedNumber = ({ value, trigger = true }) => {
     return <>{display.toLocaleString()}</>;
 };
 
-// CAR SPEEDOMETER STYLE GAUGE CARD
+// WEATHER-TRENDS STYLE DUAL AREA + BASELINE + TOOLTIP GRAPH
+const InventoryTrendsChart = ({
+    stock = {},
+    assets = {},
+    receiving = {},
+    assignments = {},
+    damages = {},
+    repairs = {},
+    supplierReturns = {},
+    departments = {},
+    rooms = {},
+    userStats = {},
+    activities = []
+}) => {
+    const [ref, isInView] = useInView({ threshold: 0.15 });
+    const [activeTab, setActiveTab] = useState('stock_assets');
+    const [hoverIndex, setHoverIndex] = useState(null);
+    const [showPrimary, setShowPrimary] = useState(true);
+    const [showSecondary, setShowSecondary] = useState(true);
+    const [showBaseline, setShowBaseline] = useState(true);
+
+    const tabs = [
+        { id: 'stock_assets', label: 'Stock & Assets' },
+        { id: 'audit_flow', label: 'Audit Flow' },
+        { id: 'repairs_returns', label: 'Repairs & Returns' },
+        { id: 'users_rooms', label: 'Users & Rooms' }
+    ];
+
+    const labels = ['Available', 'Assigned', 'Damaged', 'Repair', 'Returned', 'Total'];
+
+    const datasets = {
+        stock_assets: {
+            primaryLabel: 'Stock units',
+            primaryColor: '#ef4444',
+            primary: [
+                stock.available || 0,
+                stock.assigned || 0,
+                stock.damaged || 0,
+                stock.underRepair || 0,
+                stock.returned || 0,
+                stock.totalUnits || 0
+            ],
+            secondaryLabel: 'Asset records',
+            secondaryColor: '#3b82f6',
+            secondary: [
+                assets.available || 0,
+                assets.assigned || 0,
+                assets.damaged || 0,
+                assets.underRepair || 0,
+                assets.returned || 0,
+                assets.total || 0
+            ],
+            baselineLabel: 'Historical average'
+        },
+        audit_flow: {
+            primaryLabel: 'Received qty',
+            primaryColor: '#22d3ee',
+            primary: [
+                receiving.receivedQuantity || 0,
+                receiving.openingStockQuantity || 0,
+                assignments.quantity || 0,
+                supplierReturns.quantity || 0,
+                activities.length || 0,
+                (receiving.receivedQuantity || 0) + (assignments.quantity || 0)
+            ],
+            secondaryLabel: 'Event records',
+            secondaryColor: '#fbbf24',
+            secondary: [
+                receiving.normalReceipts || 0,
+                receiving.openingStockReceipts || 0,
+                assignments.total || 0,
+                damages.total || 0,
+                supplierReturns.total || 0,
+                repairs.total || 0
+            ],
+            baselineLabel: 'Period baseline'
+        },
+        repairs_returns: {
+            primaryLabel: 'Successful repairs',
+            primaryColor: '#34d399',
+            primary: [
+                repairs.successful || 0,
+                repairs.completedInPeriod || 0,
+                repairs.total || 0,
+                stock.underRepair || 0,
+                assets.underRepair || 0,
+                (repairs.successful || 0) + (repairs.completedInPeriod || 0)
+            ],
+            secondaryLabel: 'Damage & returns',
+            secondaryColor: '#fb7185',
+            secondary: [
+                repairs.unsuccessful || 0,
+                damages.total || 0,
+                supplierReturns.total || 0,
+                stock.damaged || 0,
+                stock.returned || 0,
+                (damages.total || 0) + (supplierReturns.total || 0)
+            ],
+            baselineLabel: 'Target threshold'
+        },
+        users_rooms: {
+            primaryLabel: 'Active accounts',
+            primaryColor: '#a78bfa',
+            primary: [
+                userStats.active || 0,
+                userStats.admins || 0,
+                userStats.employees || 0,
+                departments.active || 0,
+                rooms.active || 0,
+                userStats.total || 0
+            ],
+            secondaryLabel: 'Inactive / total',
+            secondaryColor: '#fbbf24',
+            secondary: [
+                userStats.inactive || 0,
+                userStats.normalUsers || 0,
+                departments.inactive || 0,
+                rooms.inactive || 0,
+                departments.total || 0,
+                rooms.total || 0
+            ],
+            baselineLabel: 'Capacity benchmark'
+        }
+    };
+
+    const currentSet = datasets[activeTab] || datasets.stock_assets;
+    const allVals = [
+        ...(showPrimary ? currentSet.primary : []),
+        ...(showSecondary ? currentSet.secondary : []),
+        1
+    ];
+    const maxVal = Math.max(...allVals, 10);
+
+    const width = 920;
+    const height = 270;
+    const padLeft = 48;
+    const padRight = 56;
+    const padTop = 26;
+    const padBottom = 38;
+    const plotW = width - padLeft - padRight;
+    const plotH = height - padTop - padBottom;
+
+    const getPoint = (val, idx) => {
+        const x = padLeft + (idx / Math.max(labels.length - 1, 1)) * plotW;
+        const y = padTop + plotH - (Math.max(Number(val) || 0, 0) / maxVal) * plotH;
+        return { x, y };
+    };
+
+    const buildPath = (arr, closed = false) => {
+        const pts = arr.map((v, i) => getPoint(v, i));
+        if (!pts.length) return '';
+        let d = `M ${pts[0].x} ${pts[0].y}`;
+        for (let i = 1; i < pts.length; i++) {
+            const prev = pts[i - 1];
+            const curr = pts[i];
+            const cx = (prev.x + curr.x) / 2;
+            d += ` C ${cx} ${prev.y}, ${cx} ${curr.y}, ${curr.x} ${curr.y}`;
+        }
+        if (closed) {
+            const last = pts[pts.length - 1];
+            const first = pts[0];
+            d += ` L ${last.x} ${padTop + plotH} L ${first.x} ${padTop + plotH} Z`;
+        }
+        return d;
+    };
+
+    const baselineValues = currentSet.primary.map((v, i) =>
+        Math.round((v + (currentSet.secondary[i] || 0)) * 0.45)
+    );
+
+    const activeIdx = hoverIndex !== null ? hoverIndex : labels.length - 2;
+    const todayX = padLeft + ((labels.length - 2) / Math.max(labels.length - 1, 1)) * plotW;
+    const hoverPt = getPoint(
+        showPrimary ? currentSet.primary[activeIdx] : currentSet.secondary[activeIdx],
+        activeIdx
+    );
+
+    return (
+        <div
+            ref={ref}
+            className={`bg-[#212b42] border border-white/5 rounded-3xl p-5 sm:p-6 mb-9 transition-all duration-700 ${
+                isInView ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-6'
+            }`}
+        >
+            {/* TOP BAR: TABS & QUICK SUMMARY */}
+            <div className="flex flex-wrap items-center justify-between gap-3 mb-5">
+                <div className="flex flex-wrap items-center gap-2 bg-[#141a2b] p-1.5 rounded-2xl border border-white/5">
+                    {tabs.map((tab) => (
+                        <button
+                            key={tab.id}
+                            type="button"
+                            onClick={() => {
+                                setActiveTab(tab.id);
+                                setHoverIndex(null);
+                            }}
+                            className={`px-3.5 py-2 rounded-xl text-xs font-bold transition-all ${
+                                activeTab === tab.id
+                                    ? 'bg-amber-400 text-slate-950 shadow-sm'
+                                    : 'text-slate-300 hover:text-white hover:bg-white/5'
+                            }`}
+                        >
+                            {tab.label}
+                        </button>
+                    ))}
+                </div>
+
+                <div className="text-xs text-slate-400 font-mono">
+                    Peak: <span className="text-white font-bold">{maxVal.toLocaleString()}</span>
+                </div>
+            </div>
+
+            {/* SVG TREND CANVAS */}
+            <div className="relative bg-[#141a2b] border border-white/5 rounded-2xl p-3 sm:p-4 overflow-hidden">
+                <svg viewBox={`0 0 ${width} ${height}`} className="w-full h-56 sm:h-64 overflow-visible select-none">
+                    <defs>
+                        <linearGradient id="trendPrimaryGrad" x1="0" y1="0" x2="0" y2="1">
+                            <stop offset="0%" stopColor={currentSet.primaryColor} stopOpacity="0.34" />
+                            <stop offset="100%" stopColor={currentSet.primaryColor} stopOpacity="0.02" />
+                        </linearGradient>
+                        <linearGradient id="trendSecondaryGrad" x1="0" y1="0" x2="0" y2="1">
+                            <stop offset="0%" stopColor={currentSet.secondaryColor} stopOpacity="0.32" />
+                            <stop offset="100%" stopColor={currentSet.secondaryColor} stopOpacity="0.02" />
+                        </linearGradient>
+                    </defs>
+
+                    {/* HORIZONTAL GRID LINES */}
+                    {[0, 0.25, 0.5, 0.75, 1].map((ratio, i) => {
+                        const y = padTop + plotH - ratio * plotH;
+                        const labelVal = Math.round(maxVal * ratio);
+                        return (
+                            <g key={i}>
+                                <line
+                                    x1={padLeft}
+                                    y1={y}
+                                    x2={width - padRight}
+                                    y2={y}
+                                    stroke="rgba(255,255,255,0.08)"
+                                    strokeDasharray={i === 0 ? undefined : '2 3'}
+                                />
+                                <text
+                                    x={padLeft - 10}
+                                    y={y + 4}
+                                    textAnchor="end"
+                                    fill="#94a3b8"
+                                    fontSize="10"
+                                    fontFamily="monospace"
+                                >
+                                    {labelVal}
+                                </text>
+                            </g>
+                        );
+                    })}
+
+                    {/* TODAY VERTICAL MARKER */}
+                    <line
+                        x1={todayX}
+                        y1={padTop - 8}
+                        x2={todayX}
+                        y2={padTop + plotH}
+                        stroke="rgba(255,255,255,0.35)"
+                        strokeWidth="1.5"
+                    />
+                    <g transform={`translate(${todayX - 24}, ${padTop - 22})`}>
+                        <rect width="48" height="17" rx="4" fill="#334155" />
+                        <text x="24" y="12" textAnchor="middle" fill="#f8fafc" fontSize="9.5" fontWeight="700">
+                            Today
+                        </text>
+                    </g>
+
+                    {/* SECONDARY AREA + LINE */}
+                    {showSecondary && (
+                        <>
+                            <path
+                                d={buildPath(currentSet.secondary, true)}
+                                fill="url(#trendSecondaryGrad)"
+                                className={`transition-opacity duration-700 ${isInView ? 'opacity-100' : 'opacity-0'}`}
+                            />
+                            <path
+                                d={buildPath(currentSet.secondary, false)}
+                                fill="none"
+                                stroke={currentSet.secondaryColor}
+                                strokeWidth="2.5"
+                                className="trend-line-draw"
+                            />
+                        </>
+                    )}
+
+                    {/* PRIMARY AREA + LINE */}
+                    {showPrimary && (
+                        <>
+                            <path
+                                d={buildPath(currentSet.primary, true)}
+                                fill="url(#trendPrimaryGrad)"
+                                className={`transition-opacity duration-700 ${isInView ? 'opacity-100' : 'opacity-0'}`}
+                            />
+                            <path
+                                d={buildPath(currentSet.primary, false)}
+                                fill="none"
+                                stroke={currentSet.primaryColor}
+                                strokeWidth="2.6"
+                                className="trend-line-draw"
+                            />
+                        </>
+                    )}
+
+                    {/* DOTTED REFERENCE BASELINE */}
+                    {showBaseline && (
+                        <path
+                            d={buildPath(baselineValues, false)}
+                            fill="none"
+                            stroke="rgba(255,255,255,0.65)"
+                            strokeWidth="1.8"
+                            strokeDasharray="2 4"
+                        />
+                    )}
+
+                    {/* INTERACTIVE NODES & HOVER ZONES */}
+                    {labels.map((lbl, idx) => {
+                        const ptP = getPoint(currentSet.primary[idx], idx);
+                        const ptS = getPoint(currentSet.secondary[idx], idx);
+                        const isHovered = hoverIndex === idx;
+                        return (
+                            <g
+                                key={lbl}
+                                className="cursor-pointer"
+                                onMouseEnter={() => setHoverIndex(idx)}
+                                onMouseLeave={() => setHoverIndex(null)}
+                            >
+                                <rect
+                                    x={ptP.x - plotW / (labels.length * 2)}
+                                    y={padTop}
+                                    width={plotW / labels.length}
+                                    height={plotH}
+                                    fill="transparent"
+                                />
+                                {showPrimary && (
+                                    <circle
+                                        cx={ptP.x}
+                                        cy={ptP.y}
+                                        r={isHovered ? 6 : 3.5}
+                                        fill="#0f172a"
+                                        stroke={currentSet.primaryColor}
+                                        strokeWidth="2.5"
+                                    />
+                                )}
+                                {showSecondary && (
+                                    <circle
+                                        cx={ptS.x}
+                                        cy={ptS.y}
+                                        r={isHovered ? 6 : 3.5}
+                                        fill="#0f172a"
+                                        stroke={currentSet.secondaryColor}
+                                        strokeWidth="2.5"
+                                    />
+                                )}
+                                <text
+                                    x={ptP.x}
+                                    y={padTop + plotH + 22}
+                                    textAnchor="middle"
+                                    fill={isHovered ? '#fbbf24' : '#94a3b8'}
+                                    fontSize="11"
+                                    fontWeight={isHovered ? '700' : '500'}
+                                >
+                                    {lbl}
+                                </text>
+                            </g>
+                        );
+                    })}
+
+                    {/* ACTIVE INDICATOR RING */}
+                    <circle
+                        cx={hoverPt.x}
+                        cy={hoverPt.y}
+                        r="8"
+                        fill="none"
+                        stroke="#fbbf24"
+                        strokeWidth="1.5"
+                        className="report-pulse-dot"
+                    />
+                </svg>
+
+                {/* FLOATING TOOLTIP CARD */}
+                <div className="mt-2 sm:mt-0 sm:absolute sm:top-4 sm:right-16 bg-[#0f172a]/95 border border-white/15 rounded-xl px-3.5 py-2.5 shadow-xl text-xs pointer-events-none">
+                    <p className="font-bold text-white mb-1">{labels[activeIdx]}</p>
+                    {showPrimary && (
+                        <div className="flex items-center gap-2 text-slate-200">
+                            <span className="w-2 h-2 rounded-full" style={{ backgroundColor: currentSet.primaryColor }} />
+                            <span>{currentSet.primaryLabel}:</span>
+                            <strong className="font-mono">{(currentSet.primary[activeIdx] || 0).toLocaleString()}</strong>
+                        </div>
+                    )}
+                    {showSecondary && (
+                        <div className="flex items-center gap-2 text-slate-200 mt-0.5">
+                            <span className="w-2 h-2 rounded-full" style={{ backgroundColor: currentSet.secondaryColor }} />
+                            <span>{currentSet.secondaryLabel}:</span>
+                            <strong className="font-mono">{(currentSet.secondary[activeIdx] || 0).toLocaleString()}</strong>
+                        </div>
+                    )}
+                    {showBaseline && (
+                        <div className="flex items-center gap-2 text-slate-400 mt-0.5">
+                            <span className="w-2 h-2 rounded-full bg-white/70" />
+                            <span>{currentSet.baselineLabel}:</span>
+                            <strong className="font-mono">{(baselineValues[activeIdx] || 0).toLocaleString()}</strong>
+                        </div>
+                    )}
+                </div>
+            </div>
+
+            {/* LEGEND TOGGLES */}
+            <div className="flex flex-wrap items-center gap-4 mt-4 text-xs">
+                <button
+                    type="button"
+                    onClick={() => setShowPrimary((v) => !v)}
+                    className={`inline-flex items-center gap-2 px-2.5 py-1 rounded-lg border transition-all ${
+                        showPrimary ? 'bg-white/10 border-white/20 text-white' : 'bg-transparent border-white/5 text-slate-500'
+                    }`}
+                >
+                    <span className="w-3 h-3 rounded-sm" style={{ backgroundColor: currentSet.primaryColor }} />
+                    {currentSet.primaryLabel}
+                </button>
+
+                <button
+                    type="button"
+                    onClick={() => setShowSecondary((v) => !v)}
+                    className={`inline-flex items-center gap-2 px-2.5 py-1 rounded-lg border transition-all ${
+                        showSecondary ? 'bg-white/10 border-white/20 text-white' : 'bg-transparent border-white/5 text-slate-500'
+                    }`}
+                >
+                    <span className="w-3 h-3 rounded-sm" style={{ backgroundColor: currentSet.secondaryColor }} />
+                    {currentSet.secondaryLabel}
+                </button>
+
+                <button
+                    type="button"
+                    onClick={() => setShowBaseline((v) => !v)}
+                    className={`inline-flex items-center gap-2 px-2.5 py-1 rounded-lg border transition-all ${
+                        showBaseline ? 'bg-white/10 border-white/20 text-white' : 'bg-transparent border-white/5 text-slate-500'
+                    }`}
+                >
+                    <span className="w-3 h-3 rounded-sm bg-white/70" />
+                    {currentSet.baselineLabel}
+                </button>
+            </div>
+        </div>
+    );
+};
+
+// CAR SPEEDOMETER STYLE GAUGE CARD (PERIODIC UPWARD JUMP SWEEP)
 const CircularGaugeCard = ({
     title,
     value,
@@ -210,23 +657,57 @@ const CircularGaugeCard = ({
     badgeColor = 'bg-emerald-500/20 text-emerald-300',
     description,
     color = '#34d399',
-    delay = 0
+    delay = 0,
+    sweepPhase = 0
 }) => {
     const [ref, isInView] = useInView({ threshold: 0.15 });
+    const [jumpOffset, setJumpOffset] = useState(0);
+    const [isJumping, setIsJumping] = useState(false);
     const safeMax = maxValue > 0 ? maxValue : 100;
     const percentage = Math.min(Math.max((Number(value) || 0) / safeMax, 0), 1);
 
-    // 240-degree sweep: -120deg (left) to +120deg (right)
     const startAngle = -120;
     const sweepAngle = 240;
-    const needleAngle = isInView ? startAngle + percentage * sweepAngle : startAngle;
+    const baseAngle = isInView ? startAngle + percentage * sweepAngle : startAngle;
+
+    useEffect(() => {
+        if (!isInView) return;
+        const jumpPattern = [26, 16, 34, 0];
+        let step = 0;
+        let resetTimer;
+
+        const triggerJump = () => {
+            const delta = jumpPattern[step % jumpPattern.length];
+            setIsJumping(delta > 0);
+            setJumpOffset(delta);
+            step += 1;
+
+            clearTimeout(resetTimer);
+            if (delta > 0) {
+                resetTimer = setTimeout(() => {
+                    setJumpOffset(0);
+                    setIsJumping(false);
+                }, 620);
+            }
+        };
+
+        const initialTimer = setTimeout(triggerJump, 1200 + sweepPhase * 550);
+        const interval = setInterval(triggerJump, 2900);
+
+        return () => {
+            clearTimeout(initialTimer);
+            clearTimeout(resetTimer);
+            clearInterval(interval);
+        };
+    }, [isInView, sweepPhase]);
+
+    const needleAngle = Math.min(Math.max(baseAngle + jumpOffset, startAngle), startAngle + sweepAngle);
 
     const radius = 56;
     const circumference = 2 * Math.PI * radius;
     const arcLength = circumference * (sweepAngle / 360);
     const strokeDashoffset = isInView ? arcLength - percentage * arcLength : arcLength;
 
-    // Generate speedometer tick marks
     const totalTicks = 24;
     const ticks = Array.from({ length: totalTicks + 1 }, (_, i) => {
         const angleDeg = startAngle + (i / totalTicks) * sweepAngle;
@@ -262,7 +743,6 @@ const CircularGaugeCard = ({
 
             <div className="relative flex items-center justify-center my-2">
                 <svg className="w-44 h-40 overflow-visible" viewBox="0 0 150 135">
-                    {/* Background Track Arc */}
                     <circle
                         cx="75"
                         cy="75"
@@ -274,8 +754,6 @@ const CircularGaugeCard = ({
                         strokeDasharray={`${arcLength} ${circumference}`}
                         transform="rotate(-210 75 75)"
                     />
-
-                    {/* Active Colored Arc */}
                     <circle
                         cx="75"
                         cy="75"
@@ -290,8 +768,6 @@ const CircularGaugeCard = ({
                         className="transition-all duration-1000 ease-[cubic-bezier(0.22,1,0.36,1)]"
                         style={{ filter: `drop-shadow(0 0 6px ${color}66)` }}
                     />
-
-                    {/* Speedometer Tick Marks */}
                     {ticks.map((tick, idx) => (
                         <line
                             key={idx}
@@ -305,22 +781,21 @@ const CircularGaugeCard = ({
                             className="transition-colors duration-700"
                         />
                     ))}
-
-                    {/* Animated Speedometer Needle */}
                     <g
                         transform={`rotate(${needleAngle} 75 75)`}
-                        className="transition-transform duration-[1300ms] ease-[cubic-bezier(0.34,1.3,0.64,1)]"
+                        style={{
+                            transition: isJumping
+                                ? 'transform 320ms cubic-bezier(0.18, 1.35, 0.35, 1)'
+                                : 'transform 680ms cubic-bezier(0.34, 1.45, 0.64, 1)'
+                        }}
                     >
-                        <polygon points="75,27 71.8,75 78.2,75" fill={color} style={{ filter: `drop-shadow(0 0 5px ${color}99)` }} />
+                        <polygon points="75,27 71.8,75 78.2,75" fill={color} style={{ filter: `drop-shadow(0 0 7px ${color}bb)` }} />
                         <polygon points="75,75 72.8,84 77.2,84" fill="#94a3b8" />
                     </g>
-
-                    {/* Center Hub Cap */}
                     <circle cx="75" cy="75" r="9" fill="#0f172a" stroke={color} strokeWidth="2.5" />
                     <circle cx="75" cy="75" r="3" fill="#ffffff" />
                 </svg>
 
-                {/* Digital Readout Below Hub */}
                 <div className="absolute bottom-0 flex flex-col items-center">
                     <span className="text-2xl font-extrabold text-white tracking-tight font-mono leading-none">
                         <AnimatedNumber value={value} trigger={isInView} />
@@ -394,31 +869,347 @@ const SegmentedPyramidCard = ({ title, value, unit = '%', statusLabel, descripti
     );
 };
 
-// DARK BENTO STAT CARD
-const StatCard = ({ title, value, icon, color, description, accent, delay = 0 }) => {
+// WEATHER-STYLE REPORT TELEMETRY CARDS
+const SparklineReportCard = ({ title, primaryValue, primaryLabel, secondaryValue, secondaryLabel, statusLabel, description, accentHex = '#22d3ee', delay = 0 }) => {
+    const [ref, isInView] = useInView({ threshold: 0.15 });
+    const p1 = Number(primaryValue) || 0;
+    const p2 = Number(secondaryValue) || 0;
+    const ratio = (p1 + p2) > 0 ? Math.min(Math.max(p1 / (p1 + p2), 0.12), 0.9) : 0.45;
+    const dotX = 18 + ratio * 164;
+    const dotY = 42 - ratio * 22;
+
+    return (
+        <div
+            ref={ref}
+            className={`group bg-[#212b42] border border-white/5 rounded-3xl p-6 flex flex-col justify-between hover:border-white/15 hover:-translate-y-1 transition-all duration-500 ${
+                isInView ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-6'
+            }`}
+            style={{ transitionDelay: `${delay}ms` }}
+        >
+            <div className="flex items-center justify-between">
+                <h3 className="text-sm font-semibold text-slate-200">{title}</h3>
+                <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Trend</span>
+            </div>
+
+            <div className="my-3">
+                <svg viewBox="0 0 200 64" className="w-full h-16 overflow-visible">
+                    <defs>
+                        <linearGradient id={`grad-${title.replace(/\s+/g, '-')}`} x1="0" y1="0" x2="0" y2="1">
+                            <stop offset="0%" stopColor={accentHex} stopOpacity="0.28" />
+                            <stop offset="100%" stopColor={accentHex} stopOpacity="0" />
+                        </linearGradient>
+                    </defs>
+                    <path
+                        d={`M 14 48 Q 70 36 ${dotX} ${dotY} T 186 24 L 186 60 L 14 60 Z`}
+                        fill={`url(#grad-${title.replace(/\s+/g, '-')})`}
+                        className={`transition-opacity duration-1000 ${isInView ? 'opacity-100' : 'opacity-0'}`}
+                    />
+                    <path
+                        d={`M 14 48 Q 70 36 ${dotX} ${dotY} T 186 24`}
+                        fill="none"
+                        stroke={accentHex}
+                        strokeWidth="3.5"
+                        strokeLinecap="round"
+                        className="report-dash-flow"
+                    />
+                    <circle
+                        cx={dotX}
+                        cy={dotY}
+                        r="6.5"
+                        fill="#141a2b"
+                        stroke={accentHex}
+                        strokeWidth="3"
+                        className="report-pulse-dot"
+                    />
+                </svg>
+
+                <div className="flex items-end justify-between gap-3 mt-1">
+                    <div>
+                        <p className="text-[11px] text-slate-400">{primaryLabel}</p>
+                        <p className="text-2xl font-extrabold text-white font-mono">
+                            <AnimatedNumber value={p1} trigger={isInView} />
+                        </p>
+                    </div>
+                    <div className="text-right">
+                        <p className="text-[11px] text-slate-400">{secondaryLabel}</p>
+                        <p className="text-lg font-bold text-slate-200 font-mono">
+                            <AnimatedNumber value={p2} trigger={isInView} />
+                        </p>
+                    </div>
+                </div>
+            </div>
+
+            <div>
+                <div className="flex items-center gap-2 mb-1">
+                    <span className="text-sm font-bold text-white">{statusLabel}</span>
+                    <span className="p-1 rounded-full bg-amber-500/20 text-amber-300">{Icons.trendUp}</span>
+                </div>
+                <p className="text-xs text-slate-400 leading-relaxed">{description}</p>
+            </div>
+        </div>
+    );
+};
+
+const VerticalBarsReportCard = ({ title, value, subtitle, bars = 7, ratio = 0.65, statusLabel, description, barHex = '#60a5fa', delay = 0 }) => {
+    const [ref, isInView] = useInView({ threshold: 0.15 });
+    const clampedRatio = Math.min(Math.max(ratio, 0), 1);
+
+    return (
+        <div
+            ref={ref}
+            className={`group bg-[#212b42] border border-white/5 rounded-3xl p-6 flex flex-col justify-between hover:border-white/15 hover:-translate-y-1 transition-all duration-500 ${
+                isInView ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-6'
+            }`}
+            style={{ transitionDelay: `${delay}ms` }}
+        >
+            <h3 className="text-sm font-semibold text-slate-200">{title}</h3>
+
+            <div className="flex items-center justify-between gap-4 my-4">
+                <div className="flex items-end gap-1.5 h-16">
+                    {Array.from({ length: bars }, (_, idx) => {
+                        const barFactor = Math.min(Math.max(clampedRatio * (0.65 + (idx % 3) * 0.18), 0.2), 1);
+                        return (
+                            <div key={idx} className="w-2.5 h-full rounded-full bg-white/10 overflow-hidden flex items-end">
+                                <div
+                                    className="w-full rounded-full transition-all duration-1000 ease-[cubic-bezier(0.22,1,0.36,1)]"
+                                    style={{
+                                        height: isInView ? `${Math.round(barFactor * 100)}%` : '0%',
+                                        backgroundColor: barHex,
+                                        transitionDelay: `${idx * 70}ms`
+                                    }}
+                                />
+                            </div>
+                        );
+                    })}
+                </div>
+
+                <div className="text-right">
+                    <p className="text-3xl font-extrabold text-white font-mono">
+                        <AnimatedNumber value={value} trigger={isInView} />
+                    </p>
+                    <p className="text-xs text-slate-400 mt-0.5">{subtitle}</p>
+                </div>
+            </div>
+
+            <div>
+                <div className="flex items-center gap-2 mb-1">
+                    <span className="text-sm font-bold text-white">{statusLabel}</span>
+                    <span className="p-1 rounded-full bg-blue-500/20 text-blue-300">{Icons.trendUp}</span>
+                </div>
+                <p className="text-xs text-slate-400 leading-relaxed">{description}</p>
+            </div>
+        </div>
+    );
+};
+
+// RADIAL RING METER CARD (REPLACES COMPASS IN REPORT TELEMETRY)
+const RingMeterReportCard = ({ title, records, quantity, statusLabel, description, accentHex = '#fbbf24', delay = 0 }) => {
+    const [ref, isInView] = useInView({ threshold: 0.15 });
+    const rec = Number(records) || 0;
+    const qty = Number(quantity) || 0;
+    const radius = 29;
+    const circumference = 2 * Math.PI * radius;
+    const ratio = (rec + qty) > 0 ? Math.min(Math.max(qty / Math.max(rec + qty, 1), 0.22), 0.92) : 0.35;
+    const strokeDashoffset = isInView ? circumference * (1 - ratio) : circumference;
+
+    return (
+        <div
+            ref={ref}
+            className={`group bg-[#212b42] border border-white/5 rounded-3xl p-6 flex flex-col justify-between hover:border-white/15 hover:-translate-y-1 transition-all duration-500 ${
+                isInView ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-6'
+            }`}
+            style={{ transitionDelay: `${delay}ms` }}
+        >
+            <div className="flex items-center justify-between">
+                <h3 className="text-sm font-semibold text-slate-200">{title}</h3>
+                <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Ring</span>
+            </div>
+
+            <div className="flex items-center justify-between gap-4 my-3">
+                <div className="relative w-20 h-20 shrink-0 flex items-center justify-center">
+                    <svg viewBox="0 0 76 76" className="w-full h-full -rotate-90">
+                        <circle
+                            cx="38"
+                            cy="38"
+                            r={radius}
+                            fill="none"
+                            stroke="rgba(255,255,255,0.09)"
+                            strokeWidth="6.5"
+                        />
+                        <circle
+                            cx="38"
+                            cy="38"
+                            r={radius}
+                            fill="none"
+                            stroke={accentHex}
+                            strokeWidth="6.5"
+                            strokeLinecap="round"
+                            strokeDasharray={circumference}
+                            strokeDashoffset={strokeDashoffset}
+                            className="transition-all duration-1000 ease-[cubic-bezier(0.22,1,0.36,1)]"
+                            style={{ filter: `drop-shadow(0 0 6px ${accentHex}77)` }}
+                        />
+                    </svg>
+                    <div className="absolute inset-0 flex flex-col items-center justify-center">
+                        <span className="text-xs font-extrabold text-white font-mono">
+                            {Math.round(ratio * 100)}%
+                        </span>
+                        <span className="w-1.5 h-1.5 rounded-full mt-0.5 animate-ping" style={{ backgroundColor: accentHex }} />
+                    </div>
+                </div>
+
+                <div className="flex-1 text-right space-y-1.5">
+                    <div>
+                        <p className="text-[11px] text-slate-400">Records</p>
+                        <p className="text-xl font-extrabold text-white font-mono leading-tight">
+                            <AnimatedNumber value={rec} trigger={isInView} />
+                        </p>
+                    </div>
+                    <div>
+                        <p className="text-[11px] text-slate-400">Units</p>
+                        <p className="text-lg font-bold font-mono leading-tight" style={{ color: accentHex }}>
+                            <AnimatedNumber value={qty} trigger={isInView} />
+                        </p>
+                    </div>
+                </div>
+            </div>
+
+            <div>
+                <div className="flex items-center gap-2 mb-1">
+                    <span className="text-sm font-bold text-white">{statusLabel}</span>
+                    <span className="p-1 rounded-full bg-amber-500/20 text-amber-300">{Icons.trendUp}</span>
+                </div>
+                <p className="text-xs text-slate-400 leading-relaxed">{description}</p>
+            </div>
+        </div>
+    );
+};
+
+// DARK BENTO STAT CARD (COMBINED CLOCK NEEDLE JUMP + RING ARC + PULSE)
+const StatCard = ({ title, value, icon, color, description, accent, glowHex = '#fbbf24', delay = 0, animVariant = 'default' }) => {
     const [cardRef, isInView] = useInView({ threshold: 0.1 });
+    const [needleJump, setNeedleJump] = useState(0);
+    const [isJumping, setIsJumping] = useState(false);
+
+    useEffect(() => {
+        if (!isInView) return;
+        const jumpPattern = [28, 18, 36, 0];
+        let step = 0;
+        let resetTimer;
+
+        const triggerJump = () => {
+            const delta = jumpPattern[step % jumpPattern.length];
+            setIsJumping(delta > 0);
+            setNeedleJump(delta);
+            step += 1;
+
+            clearTimeout(resetTimer);
+            if (delta > 0) {
+                resetTimer = setTimeout(() => {
+                    setNeedleJump(0);
+                    setIsJumping(false);
+                }, 620);
+            }
+        };
+
+        const offset = ((delay % 400) + 1) * 3.5;
+        const initialTimer = setTimeout(triggerJump, 900 + offset);
+        const interval = setInterval(triggerJump, 3100);
+
+        return () => {
+            clearTimeout(initialTimer);
+            clearTimeout(resetTimer);
+            clearInterval(interval);
+        };
+    }, [isInView, delay]);
+
+    const variantStyles = {
+        stock: { barAnim: 'stat-bar-flow', ringAnim: 'stat-ring-pulse' },
+        audit: { barAnim: 'stat-bar-scan', ringAnim: 'animate-ping' },
+        institution: { barAnim: 'stat-bar-flow', ringAnim: 'stat-ring-pulse' },
+        default: { barAnim: 'stat-bar-flow', ringAnim: 'animate-ping' }
+    };
+    const currentVariant = variantStyles[animVariant] || variantStyles.default;
+
+    const miniRadius = 15;
+    const miniCircumference = 2 * Math.PI * miniRadius;
+    const miniArc = miniCircumference * 0.72;
+    const miniOffset = isInView ? miniArc * 0.28 : miniArc;
+    const baseNeedle = -110;
+    const needleAngle = baseNeedle + needleJump;
 
     return (
         <div
             ref={cardRef}
-            className={`group relative overflow-hidden bg-[#212b42] p-5 rounded-3xl border border-white/5 hover:border-white/15 hover:bg-[#26324d] hover:-translate-y-1 transition-all duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+            className={`group relative overflow-hidden bg-[#212b42] p-5 rounded-3xl border border-white/5 hover:border-white/20 hover:bg-[#26324d] hover:-translate-y-1.5 transition-all duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] ${
                 isInView ? 'opacity-100 translate-y-0 scale-100' : 'opacity-0 translate-y-6 scale-[0.97]'
             }`}
             style={{ transitionDelay: `${delay}ms` }}
         >
-            <div className={`absolute top-0 left-0 w-full h-1 ${accent || 'bg-amber-400'} opacity-80`} />
+            <div className={`absolute top-0 left-0 w-full h-1 ${accent || 'bg-amber-400'} opacity-85 overflow-hidden`}>
+                <span className={`block w-1/2 h-full bg-white/45 blur-[1px] ${currentVariant.barAnim}`} />
+            </div>
+
+            <div
+                className="pointer-events-none absolute -right-8 -top-8 w-28 h-28 rounded-full blur-2xl stat-ambient-float"
+                style={{ backgroundColor: `${glowHex}1e` }}
+            />
 
             <div className="flex justify-between items-start relative z-10">
-                <div className={`w-11 h-11 rounded-2xl flex items-center justify-center transition-all duration-300 group-hover:scale-110 group-hover:rotate-6 ${color}`}>
-                    {icon}
+                <div className="flex items-center gap-2.5">
+                    <div className={`relative w-11 h-11 rounded-2xl flex items-center justify-center transition-all duration-300 group-hover:scale-110 ${color}`}>
+                        <span className="absolute inset-0 rounded-2xl border border-current opacity-20 stat-icon-halo" />
+                        {icon}
+                    </div>
+
+                    {/* MINI CLOCK / GAUGE NEEDLE CLUSTER */}
+                    <div className="relative w-10 h-10 flex items-center justify-center">
+                        <svg viewBox="0 0 40 40" className="w-full h-full overflow-visible">
+                            <circle
+                                cx="20"
+                                cy="20"
+                                r={miniRadius}
+                                fill="none"
+                                stroke="rgba(255,255,255,0.12)"
+                                strokeWidth="3"
+                                strokeDasharray={`${miniArc} ${miniCircumference}`}
+                                transform="rotate(-218 20 20)"
+                            />
+                            <circle
+                                cx="20"
+                                cy="20"
+                                r={miniRadius}
+                                fill="none"
+                                stroke={glowHex}
+                                strokeWidth="3"
+                                strokeLinecap="round"
+                                strokeDasharray={`${miniArc} ${miniCircumference}`}
+                                strokeDashoffset={miniOffset}
+                                transform="rotate(-218 20 20)"
+                                className="transition-all duration-1000"
+                            />
+                            <g
+                                transform={`rotate(${needleAngle} 20 20)`}
+                                style={{
+                                    transition: isJumping
+                                        ? 'transform 300ms cubic-bezier(0.18, 1.35, 0.35, 1)'
+                                        : 'transform 650ms cubic-bezier(0.34, 1.45, 0.64, 1)'
+                                }}
+                            >
+                                <line x1="20" y1="20" x2="20" y2="8" stroke={glowHex} strokeWidth="2.2" strokeLinecap="round" />
+                            </g>
+                            <circle cx="20" cy="20" r="2.6" fill="#ffffff" />
+                        </svg>
+                    </div>
                 </div>
+
                 <span className="inline-flex items-center gap-1.5 text-[10px] uppercase tracking-wider font-bold text-emerald-400 bg-emerald-500/10 border border-emerald-400/20 px-2.5 py-1 rounded-full">
-                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-ping" />
+                    <span className={`w-1.5 h-1.5 rounded-full bg-emerald-400 ${currentVariant.ringAnim}`} />
                     Live
                 </span>
             </div>
 
-            <h2 className="text-3xl font-extrabold text-white mt-4 relative z-10">
+            <h2 className="text-3xl font-extrabold text-white mt-4 relative z-10 tracking-tight">
                 <AnimatedNumber value={value} trigger={isInView} />
             </h2>
             <p className="text-sm font-semibold text-slate-200 mt-1 relative z-10">{title}</p>
@@ -427,14 +1218,15 @@ const StatCard = ({ title, value, icon, color, description, accent, delay = 0 })
     );
 };
 
-// CAR METER CLUSTER STYLE DONUT CHART
+// CAR METER CLUSTER STYLE DONUT CHART (WITH PERIODIC UPWARD JUMP SWEEP)
 const DonutChart = ({ segments, total, centerLabel }) => {
     const [chartRef, isInView] = useInView({ threshold: 0.2 });
+    const [needleJump, setNeedleJump] = useState(0);
+    const [isJumping, setIsJumping] = useState(false);
     const radius = 64;
     const circumference = 2 * Math.PI * radius;
     let offset = 0;
 
-    // Needle points toward the center of the dominant segment
     const dominantIndex = segments.reduce(
         (maxIdx, seg, idx, arr) => (seg.value > (arr[maxIdx]?.value || 0) ? idx : maxIdx),
         0
@@ -444,10 +1236,41 @@ const DonutChart = ({ segments, total, centerLabel }) => {
         .reduce((sum, seg) => sum + (Number(seg.value) || 0), 0);
     const dominantValue = Number(segments[dominantIndex]?.value) || 0;
     const dominantFraction = total > 0 ? (valueBeforeDominant + dominantValue / 2) / total : 0;
-    const needleAngle = isInView ? -90 + dominantFraction * 360 : -90;
+    const baseNeedleAngle = isInView ? -90 + dominantFraction * 360 : -90;
+
+    useEffect(() => {
+        if (!isInView) return;
+        const angles = [24, 15, 30, 0];
+        let step = 0;
+        let resetTimer;
+
+        const jump = () => {
+            const delta = angles[step % angles.length];
+            setIsJumping(delta > 0);
+            setNeedleJump(delta);
+            step += 1;
+
+            clearTimeout(resetTimer);
+            if (delta > 0) {
+                resetTimer = setTimeout(() => {
+                    setNeedleJump(0);
+                    setIsJumping(false);
+                }, 650);
+            }
+        };
+
+        const timer = setTimeout(jump, 1500);
+        const interval = setInterval(jump, 3400);
+        return () => {
+            clearTimeout(timer);
+            clearTimeout(resetTimer);
+            clearInterval(interval);
+        };
+    }, [isInView]);
+
+    const needleAngle = baseNeedleAngle + needleJump;
     const needleColor = segments[dominantIndex]?.color || '#fbbf24';
 
-    // Outer dial tick marks
     const dialTicks = Array.from({ length: 36 }, (_, i) => {
         const angleRad = ((i * 10 - 90) * Math.PI) / 180;
         const isMajor = i % 3 === 0;
@@ -470,13 +1293,9 @@ const DonutChart = ({ segments, total, centerLabel }) => {
             }`}
         >
             <svg viewBox="0 0 160 160" className="w-full h-full">
-                {/* Outer Meter Bezel */}
                 <circle cx="80" cy="80" r="76" fill="none" stroke="rgba(255,255,255,0.06)" strokeWidth="2" />
-
-                {/* Track Circle */}
                 <circle cx="80" cy="80" r={radius} fill="none" stroke="rgba(255,255,255,0.08)" strokeWidth="14" />
 
-                {/* Chart Segments */}
                 <g transform="rotate(-90 80 80)">
                     {segments.map((segment, index) => {
                         const percentage = total > 0 ? (segment.value / total) * 100 : 0;
@@ -501,7 +1320,6 @@ const DonutChart = ({ segments, total, centerLabel }) => {
                     })}
                 </g>
 
-                {/* Inner Dial Ticks */}
                 {dialTicks.map((tick, idx) => (
                     <line
                         key={idx}
@@ -515,18 +1333,20 @@ const DonutChart = ({ segments, total, centerLabel }) => {
                     />
                 ))}
 
-                {/* Rotating Meter Needle (points to dominant segment) */}
                 {total > 0 && (
                     <g
                         transform={`rotate(${needleAngle} 80 80)`}
-                        className="transition-transform duration-[1400ms] ease-[cubic-bezier(0.34,1.25,0.64,1)]"
+                        style={{
+                            transition: isJumping
+                                ? 'transform 320ms cubic-bezier(0.18, 1.35, 0.35, 1)'
+                                : 'transform 680ms cubic-bezier(0.34, 1.45, 0.64, 1)'
+                        }}
                     >
                         <line x1="80" y1="80" x2="128" y2="80" stroke={needleColor} strokeWidth="2.5" strokeLinecap="round" style={{ filter: `drop-shadow(0 0 4px ${needleColor})` }} />
                         <circle cx="128" cy="80" r="2.5" fill={needleColor} />
                     </g>
                 )}
 
-                {/* Center Digital Hub */}
                 <circle cx="80" cy="80" r="34" fill="#141a2b" stroke="rgba(255,255,255,0.1)" strokeWidth="2" />
             </svg>
 
@@ -545,11 +1365,13 @@ const AnimatedProgressBar = ({ color, percentage, delay = 0 }) => {
     const [barRef, isInView] = useInView({ threshold: 0.2 });
 
     return (
-        <div ref={barRef} className="w-full h-2.5 bg-white/10 rounded-full overflow-hidden">
+        <div ref={barRef} className="w-full h-2.5 bg-white/10 rounded-full overflow-hidden relative">
             <div
-                className={`${color} h-full rounded-full transition-all duration-1000 ease-[cubic-bezier(0.22,1,0.36,1)]`}
+                className={`${color} h-full rounded-full transition-all duration-1000 ease-[cubic-bezier(0.22,1,0.36,1)] relative overflow-hidden`}
                 style={{ width: isInView ? `${percentage}%` : '0%', transitionDelay: `${delay}ms` }}
-            />
+            >
+                <span className="absolute inset-0 bg-gradient-to-r from-transparent via-white/30 to-transparent report-shimmer" />
+            </div>
         </div>
     );
 };
@@ -854,6 +1676,7 @@ const Dashboard = () => {
     ];
 
     const availableStockPercent = stock.totalUnits > 0 ? ((stock.available || 0) / stock.totalUnits) * 100 : 0;
+    const repairSuccessRate = (repairs.total || 0) > 0 ? ((repairs.successful || 0) / repairs.total) : 0.65;
 
     // PRINT DATA
     const printCurrent = printAuditData?.current || {};
@@ -975,8 +1798,8 @@ const Dashboard = () => {
                             </ScrollReveal>
 
                             {/* PRINT REPORT OPTIONS */}
-                            <ScrollReveal delay={60} className="no-print bg-[#212b42] border border-white/5 rounded-3xl p-5 sm:p-6 mb-8">
-                                <div className="flex flex-col gap-5">
+                            <ScrollReveal delay={60} className="no-print bg-[#212b42] border border-white/5 rounded-3xl p-5 sm:p-6 mb-8 relative overflow-hidden">
+                                <div className="flex flex-col gap-5 relative z-10">
                                     <div>
                                         <div className="flex items-center gap-2.5">
                                             <span className="w-1.5 h-6 rounded-full bg-amber-400" />
@@ -1067,10 +1890,29 @@ const Dashboard = () => {
 
                             {auditData && (
                                 <>
+                                    {/* WEATHER-TRENDS STYLE INVENTORY & AUDIT GRAPH */}
+                                    <SectionTitle
+                                        title="Inventory & Audit Trends"
+                                        description="Interactive dual-area trend graph with historical baseline and live hover tooltip"
+                                    />
+                                    <InventoryTrendsChart
+                                        stock={stock}
+                                        assets={assets}
+                                        receiving={receiving}
+                                        assignments={assignments}
+                                        damages={damages}
+                                        repairs={repairs}
+                                        supplierReturns={supplierReturns}
+                                        departments={departments}
+                                        rooms={rooms}
+                                        userStats={userStats}
+                                        activities={activities}
+                                    />
+
                                     {/* FEATURED WEATHER-STYLE BENTO GAUGES */}
                                     <SectionTitle
                                         title="Live Health Gauges"
-                                        description="Key inventory metrics visualized in real time"
+                                        description="Key inventory metrics visualized with periodic upward needle jump"
                                     />
 
                                     <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5 mb-9">
@@ -1083,6 +1925,7 @@ const Dashboard = () => {
                                             color="#60a5fa"
                                             description={`${stock.totalUnits || 0} total units registered in stock inventory.`}
                                             delay={0}
+                                            sweepPhase={0}
                                         />
                                         <CircularGaugeCard
                                             title="Under Repair & Damaged"
@@ -1093,6 +1936,7 @@ const Dashboard = () => {
                                             color="#fbbf24"
                                             description={`${stock.underRepair || 0} under repair and ${stock.damaged || 0} damaged stock units.`}
                                             delay={80}
+                                            sweepPhase={1}
                                         />
                                         <SegmentedPyramidCard
                                             title="Stock Availability"
@@ -1105,28 +1949,79 @@ const Dashboard = () => {
                                         />
                                     </div>
 
+                                    {/* WEATHER-STYLE ANIMATED REPORT TELEMETRY */}
+                                    <SectionTitle
+                                        title="Report Telemetry & Period Pulse"
+                                        description="Animated weather-inspired widgets for receiving, assignments, repairs, and returns"
+                                    />
+
+                                    <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-5 mb-9">
+                                        <SparklineReportCard
+                                            title="Receiving Flow"
+                                            primaryValue={receiving.receivedQuantity || 0}
+                                            primaryLabel="Normal Qty"
+                                            secondaryValue={receiving.openingStockQuantity || 0}
+                                            secondaryLabel="Opening Qty"
+                                            statusLabel="Inbound Velocity"
+                                            accentHex="#22d3ee"
+                                            description={`${receiving.normalReceipts || 0} normal & ${receiving.openingStockReceipts || 0} opening receipts.`}
+                                            delay={0}
+                                        />
+
+                                        <RingMeterReportCard
+                                            title="Assignment Ring"
+                                            records={assignments.total || 0}
+                                            quantity={assignments.quantity || 0}
+                                            statusLabel="Dispatch Load"
+                                            accentHex="#34d399"
+                                            description="Animated radial ring tracking active assignment volume."
+                                            delay={75}
+                                        />
+
+                                        <VerticalBarsReportCard
+                                            title="Repair Success Ratio"
+                                            value={repairs.successful || 0}
+                                            subtitle={`${repairs.total || 0} total repairs`}
+                                            ratio={repairSuccessRate}
+                                            barHex="#fbbf24"
+                                            statusLabel={`${Math.round(repairSuccessRate * 100)}% Resolved`}
+                                            description={`${repairs.unsuccessful || 0} unsuccessful & ${repairs.completedInPeriod || 0} completed in period.`}
+                                            delay={150}
+                                        />
+
+                                        <RingMeterReportCard
+                                            title="Return & Damage Ring"
+                                            records={(supplierReturns.total || 0) + (damages.total || 0)}
+                                            quantity={supplierReturns.quantity || 0}
+                                            statusLabel="Reverse Logistics"
+                                            accentHex="#fb7185"
+                                            description={`${damages.total || 0} damage events & ${supplierReturns.total || 0} supplier returns.`}
+                                            delay={225}
+                                        />
+                                    </div>
+
                                     {/* CURRENT STOCK STATISTICS */}
                                     <SectionTitle title="Stock Inventory Overview" description="Current stock quantities from database" />
                                     <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-5">
-                                        <StatCard title="Total Stock Items" value={stock.totalStockItems} icon={Icons.box} color="bg-blue-500/20 text-blue-300" accent="bg-blue-400" description="Registered stock products" delay={0} />
-                                        <StatCard title="Total Stock Units" value={stock.totalUnits} icon={Icons.layers} color="bg-violet-500/20 text-violet-300" accent="bg-violet-400" description="All registered individual units" delay={50} />
-                                        <StatCard title="Available Stock" value={stock.available} icon={Icons.checkCircle} color="bg-emerald-500/20 text-emerald-300" accent="bg-emerald-400" description="Ready for assignment" delay={100} />
-                                        <StatCard title="Assigned Stock" value={stock.assigned} icon={Icons.userCheck} color="bg-sky-500/20 text-sky-300" accent="bg-sky-400" description="Currently assigned units" delay={150} />
-                                        <StatCard title="Damaged Stock" value={stock.damaged} icon={Icons.alert} color="bg-rose-500/20 text-rose-300" accent="bg-rose-400" description="Currently damaged units" delay={200} />
-                                        <StatCard title="Under Repair" value={stock.underRepair} icon={Icons.wrench} color="bg-amber-500/20 text-amber-300" accent="bg-amber-400" description="Currently under repair" delay={250} />
-                                        <StatCard title="Supplier Returned" value={stock.returned} icon={Icons.returnIcon} color="bg-purple-500/20 text-purple-300" accent="bg-purple-400" description="Returned to suppliers" delay={300} />
+                                        <StatCard title="Total Stock Items" value={stock.totalStockItems} icon={Icons.box} color="bg-blue-500/20 text-blue-300" accent="bg-blue-400" glowHex="#60a5fa" animVariant="stock" description="Registered stock products" delay={0} />
+                                        <StatCard title="Total Stock Units" value={stock.totalUnits} icon={Icons.layers} color="bg-violet-500/20 text-violet-300" accent="bg-violet-400" glowHex="#a78bfa" animVariant="stock" description="All registered individual units" delay={55} />
+                                        <StatCard title="Available Stock" value={stock.available} icon={Icons.checkCircle} color="bg-emerald-500/20 text-emerald-300" accent="bg-emerald-400" glowHex="#34d399" animVariant="stock" description="Ready for assignment" delay={110} />
+                                        <StatCard title="Assigned Stock" value={stock.assigned} icon={Icons.userCheck} color="bg-sky-500/20 text-sky-300" accent="bg-sky-400" glowHex="#38bdf8" animVariant="stock" description="Currently assigned units" delay={165} />
+                                        <StatCard title="Damaged Stock" value={stock.damaged} icon={Icons.alert} color="bg-rose-500/20 text-rose-300" accent="bg-rose-400" glowHex="#fb7185" animVariant="stock" description="Currently damaged units" delay={220} />
+                                        <StatCard title="Under Repair" value={stock.underRepair} icon={Icons.wrench} color="bg-amber-500/20 text-amber-300" accent="bg-amber-400" glowHex="#fbbf24" animVariant="stock" description="Currently under repair" delay={275} />
+                                        <StatCard title="Supplier Returned" value={stock.returned} icon={Icons.returnIcon} color="bg-purple-500/20 text-purple-300" accent="bg-purple-400" glowHex="#c084fc" animVariant="stock" description="Returned to suppliers" delay={330} />
                                     </div>
 
                                     {/* ASSET STATISTICS */}
                                     <div className="mt-9">
                                         <SectionTitle title="Asset Management Overview" description="Current registered asset status" />
                                         <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-5">
-                                            <StatCard title="Total Assets" value={assets.total} icon={Icons.laptop} color="bg-blue-500/20 text-blue-300" accent="bg-blue-400" description="Registered asset records" delay={0} />
-                                            <StatCard title="Available Assets" value={assets.available} icon={Icons.checkCircle} color="bg-emerald-500/20 text-emerald-300" accent="bg-emerald-400" description="Ready to use" delay={50} />
-                                            <StatCard title="Assigned Assets" value={assets.assigned} icon={Icons.userCheck} color="bg-violet-500/20 text-violet-300" accent="bg-violet-400" description="Currently assigned" delay={100} />
-                                            <StatCard title="Damaged Assets" value={assets.damaged} icon={Icons.alert} color="bg-rose-500/20 text-rose-300" accent="bg-rose-400" description="Currently damaged" delay={150} />
-                                            <StatCard title="Under Repair Assets" value={assets.underRepair} icon={Icons.wrench} color="bg-amber-500/20 text-amber-300" accent="bg-amber-400" description="Currently under repair" delay={200} />
-                                            <StatCard title="Returned Assets" value={assets.returned} icon={Icons.returnIcon} color="bg-slate-500/20 text-slate-300" accent="bg-slate-400" description="Returned to supplier" delay={250} />
+                                            <StatCard title="Total Assets" value={assets.total} icon={Icons.laptop} color="bg-blue-500/20 text-blue-300" accent="bg-blue-400" glowHex="#60a5fa" description="Registered asset records" delay={0} />
+                                            <StatCard title="Available Assets" value={assets.available} icon={Icons.checkCircle} color="bg-emerald-500/20 text-emerald-300" accent="bg-emerald-400" glowHex="#34d399" description="Ready to use" delay={50} />
+                                            <StatCard title="Assigned Assets" value={assets.assigned} icon={Icons.userCheck} color="bg-violet-500/20 text-violet-300" accent="bg-violet-400" glowHex="#a78bfa" description="Currently assigned" delay={100} />
+                                            <StatCard title="Damaged Assets" value={assets.damaged} icon={Icons.alert} color="bg-rose-500/20 text-rose-300" accent="bg-rose-400" glowHex="#fb7185" description="Currently damaged" delay={150} />
+                                            <StatCard title="Under Repair Assets" value={assets.underRepair} icon={Icons.wrench} color="bg-amber-500/20 text-amber-300" accent="bg-amber-400" glowHex="#fbbf24" description="Currently under repair" delay={200} />
+                                            <StatCard title="Returned Assets" value={assets.returned} icon={Icons.returnIcon} color="bg-slate-500/20 text-slate-300" accent="bg-slate-400" glowHex="#94a3b8" description="Returned to supplier" delay={250} />
                                         </div>
                                     </div>
 
@@ -1134,14 +2029,14 @@ const Dashboard = () => {
                                     <div className="mt-9">
                                         <SectionTitle title="Historical Audit Summary" description="Activities recorded within the selected reporting period" />
                                         <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-5">
-                                            <StatCard title="Stock Received" value={receiving.receivedQuantity} icon={Icons.inbox} color="bg-blue-500/20 text-blue-300" accent="bg-blue-400" description={`${receiving.normalReceipts || 0} receipt records`} delay={0} />
-                                            <StatCard title="Opening Stock" value={receiving.openingStockQuantity} icon={Icons.box} color="bg-violet-500/20 text-violet-300" accent="bg-violet-400" description={`${receiving.openingStockReceipts || 0} opening receipts`} delay={50} />
-                                            <StatCard title="Assignment Records" value={assignments.total} icon={Icons.userCheck} color="bg-emerald-500/20 text-emerald-300" accent="bg-emerald-400" description={`${assignments.quantity || 0} units assigned`} delay={100} />
-                                            <StatCard title="Damage Events" value={damages.total} icon={Icons.alert} color="bg-rose-500/20 text-rose-300" accent="bg-rose-400" description="Recorded damage history" delay={150} />
-                                            <StatCard title="Repair Records" value={repairs.total} icon={Icons.wrench} color="bg-amber-500/20 text-amber-300" accent="bg-amber-400" description="Repair processes started" delay={200} />
-                                            <StatCard title="Successful Repairs" value={repairs.successful} icon={Icons.checkCircle} color="bg-emerald-500/20 text-emerald-300" accent="bg-emerald-400" description="Successfully completed" delay={250} />
-                                            <StatCard title="Unsuccessful Repairs" value={repairs.unsuccessful} icon={Icons.xCircle} color="bg-rose-500/20 text-rose-300" accent="bg-rose-400" description="Unsuccessful repair records" delay={300} />
-                                            <StatCard title="Supplier Returns" value={supplierReturns.quantity} icon={Icons.returnIcon} color="bg-orange-500/20 text-orange-300" accent="bg-orange-400" description={`${supplierReturns.total || 0} return records`} delay={350} />
+                                            <StatCard title="Stock Received" value={receiving.receivedQuantity} icon={Icons.inbox} color="bg-blue-500/20 text-blue-300" accent="bg-blue-400" glowHex="#60a5fa" animVariant="audit" description={`${receiving.normalReceipts || 0} receipt records`} delay={0} />
+                                            <StatCard title="Opening Stock" value={receiving.openingStockQuantity} icon={Icons.box} color="bg-violet-500/20 text-violet-300" accent="bg-violet-400" glowHex="#a78bfa" animVariant="audit" description={`${receiving.openingStockReceipts || 0} opening receipts`} delay={55} />
+                                            <StatCard title="Assignment Records" value={assignments.total} icon={Icons.userCheck} color="bg-emerald-500/20 text-emerald-300" accent="bg-emerald-400" glowHex="#34d399" animVariant="audit" description={`${assignments.quantity || 0} units assigned`} delay={110} />
+                                            <StatCard title="Damage Events" value={damages.total} icon={Icons.alert} color="bg-rose-500/20 text-rose-300" accent="bg-rose-400" glowHex="#fb7185" animVariant="audit" description="Recorded damage history" delay={165} />
+                                            <StatCard title="Repair Records" value={repairs.total} icon={Icons.wrench} color="bg-amber-500/20 text-amber-300" accent="bg-amber-400" glowHex="#fbbf24" animVariant="audit" description="Repair processes started" delay={220} />
+                                            <StatCard title="Successful Repairs" value={repairs.successful} icon={Icons.checkCircle} color="bg-emerald-500/20 text-emerald-300" accent="bg-emerald-400" glowHex="#34d399" animVariant="audit" description="Successfully completed" delay={275} />
+                                            <StatCard title="Unsuccessful Repairs" value={repairs.unsuccessful} icon={Icons.xCircle} color="bg-rose-500/20 text-rose-300" accent="bg-rose-400" glowHex="#fb7185" animVariant="audit" description="Unsuccessful repair records" delay={330} />
+                                            <StatCard title="Supplier Returns" value={supplierReturns.quantity} icon={Icons.returnIcon} color="bg-orange-500/20 text-orange-300" accent="bg-orange-400" glowHex="#fb923c" animVariant="audit" description={`${supplierReturns.total || 0} return records`} delay={385} />
                                         </div>
                                     </div>
 
@@ -1149,10 +2044,10 @@ const Dashboard = () => {
                                     <div className="mt-9">
                                         <SectionTitle title="Institution Management Overview" description="Department, room and user records" />
                                         <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-5">
-                                            <StatCard title="Total Departments" value={departments.total} icon={Icons.building} color="bg-blue-500/20 text-blue-300" accent="bg-blue-400" description={`${departments.active || 0} active / ${departments.inactive || 0} inactive`} delay={0} />
-                                            <StatCard title="Total Rooms" value={rooms.total} icon={Icons.door} color="bg-violet-500/20 text-violet-300" accent="bg-violet-400" description={`${rooms.active || 0} active / ${rooms.inactive || 0} inactive`} delay={50} />
-                                            <StatCard title="Total Users" value={userStats.total} icon={Icons.users} color="bg-emerald-500/20 text-emerald-300" accent="bg-emerald-400" description={`${userStats.active || 0} active accounts`} delay={100} />
-                                            <StatCard title="Administrators" value={userStats.admins} icon={Icons.shield} color="bg-amber-500/20 text-amber-300" accent="bg-amber-400" description="Registered admin accounts" delay={150} />
+                                            <StatCard title="Total Departments" value={departments.total} icon={Icons.building} color="bg-blue-500/20 text-blue-300" accent="bg-blue-400" glowHex="#60a5fa" animVariant="institution" description={`${departments.active || 0} active / ${departments.inactive || 0} inactive`} delay={0} />
+                                            <StatCard title="Total Rooms" value={rooms.total} icon={Icons.door} color="bg-violet-500/20 text-violet-300" accent="bg-violet-400" glowHex="#a78bfa" animVariant="institution" description={`${rooms.active || 0} active / ${rooms.inactive || 0} inactive`} delay={60} />
+                                            <StatCard title="Total Users" value={userStats.total} icon={Icons.users} color="bg-emerald-500/20 text-emerald-300" accent="bg-emerald-400" glowHex="#34d399" animVariant="institution" description={`${userStats.active || 0} active accounts`} delay={120} />
+                                            <StatCard title="Administrators" value={userStats.admins} icon={Icons.shield} color="bg-amber-500/20 text-amber-300" accent="bg-amber-400" glowHex="#fbbf24" animVariant="institution" description="Registered admin accounts" delay={180} />
                                         </div>
                                     </div>
 
@@ -1298,8 +2193,12 @@ const Dashboard = () => {
                                                 <p className="text-sm text-slate-400 py-5">No users available.</p>
                                             ) : (
                                                 <div className="space-y-3">
-                                                    {users.slice(0, 5).map(recentUser => (
-                                                        <div key={recentUser._id} className="flex items-center gap-3 p-2.5 -mx-2 rounded-2xl hover:bg-white/5 transition-colors">
+                                                    {users.slice(0, 5).map((recentUser, idx) => (
+                                                        <div
+                                                            key={recentUser._id}
+                                                            className="flex items-center gap-3 p-2.5 -mx-2 rounded-2xl hover:bg-white/5 hover:translate-x-1 transition-all duration-300 report-row-enter"
+                                                            style={{ animationDelay: `${idx * 70}ms` }}
+                                                        >
                                                             <div className="w-10 h-10 rounded-xl bg-blue-500/20 text-blue-300 flex items-center justify-center font-bold uppercase">
                                                                 {recentUser.name?.charAt(0) || 'U'}
                                                             </div>
@@ -1336,7 +2235,11 @@ const Dashboard = () => {
                                                     {activities.map((activity, index) => {
                                                         const style = getActivityStyle(activity.type);
                                                         return (
-                                                            <div key={`${activity.reference}-${index}`} className="flex gap-3.5 items-start p-2.5 -mx-2 rounded-2xl hover:bg-white/5 transition-colors">
+                                                            <div
+                                                                key={`${activity.reference}-${index}`}
+                                                                className="flex gap-3.5 items-start p-2.5 -mx-2 rounded-2xl hover:bg-white/5 hover:translate-x-1 transition-all duration-300 report-row-enter"
+                                                                style={{ animationDelay: `${Math.min(index * 60, 420)}ms` }}
+                                                            >
                                                                 <div className={`w-10 h-10 rounded-xl ${style.color} flex items-center justify-center shrink-0`}>
                                                                     {style.icon}
                                                                 </div>
@@ -1536,8 +2439,92 @@ const Dashboard = () => {
                 </div>
             )}
 
-            {/* PRINT STYLES */}
+            {/* ANIMATION & PRINT STYLES */}
             <style>{`
+                @keyframes reportShimmer {
+                    0% { transform: translateX(-100%); }
+                    100% { transform: translateX(250%); }
+                }
+
+                @keyframes reportPulseDot {
+                    0%, 100% { transform: scale(1); opacity: 1; }
+                    50% { transform: scale(1.25); opacity: 0.75; }
+                }
+
+                @keyframes reportRowEnter {
+                    from { opacity: 0; transform: translateY(10px); }
+                    to { opacity: 1; transform: translateY(0); }
+                }
+
+                @keyframes statBarFlow {
+                    0% { transform: translateX(-120%); }
+                    100% { transform: translateX(320%); }
+                }
+
+                @keyframes statBarScan {
+                    0%, 100% { transform: translateX(-30%) scaleX(0.7); opacity: 0.65; }
+                    50% { transform: translateX(180%) scaleX(1.2); opacity: 1; }
+                }
+
+                @keyframes statRingPulse {
+                    0%, 100% { transform: scale(1); opacity: 0.95; }
+                    50% { transform: scale(1.45); opacity: 0.4; }
+                }
+
+                @keyframes statAmbientFloat {
+                    0%, 100% { transform: translate(0, 0) scale(1); }
+                    50% { transform: translate(-6px, 6px) scale(1.12); }
+                }
+
+                @keyframes statIconHalo {
+                    0%, 100% { transform: scale(1); opacity: 0.25; }
+                    50% { transform: scale(1.16); opacity: 0.04; }
+                }
+
+                @keyframes trendLineDraw {
+                    from { stroke-dashoffset: 1400; }
+                    to { stroke-dashoffset: 0; }
+                }
+
+                .report-shimmer {
+                    animation: reportShimmer 2.6s ease-in-out infinite;
+                }
+
+                .report-pulse-dot {
+                    transform-box: fill-box;
+                    transform-origin: center;
+                    animation: reportPulseDot 2.2s ease-in-out infinite;
+                }
+
+                .report-row-enter {
+                    animation: reportRowEnter 0.5s cubic-bezier(0.22, 1, 0.36, 1) both;
+                }
+
+                .stat-bar-flow {
+                    animation: statBarFlow 2.8s ease-in-out infinite;
+                }
+
+                .stat-bar-scan {
+                    animation: statBarScan 2.4s ease-in-out infinite;
+                }
+
+                .stat-ring-pulse {
+                    animation: statRingPulse 2.1s ease-in-out infinite;
+                }
+
+                .stat-ambient-float {
+                    animation: statAmbientFloat 5.5s ease-in-out infinite;
+                }
+
+                .stat-icon-halo {
+                    animation: statIconHalo 2.6s ease-in-out infinite;
+                }
+
+                .trend-line-draw {
+                    stroke-dasharray: 1400;
+                    animation: trendLineDraw 1.3s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+                }
+
                 .print-report-sheet { display: none; }
                 @media print {
                     @page { size: A4 portrait; margin: 10mm; }
